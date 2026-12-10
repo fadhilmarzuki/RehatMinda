@@ -276,6 +276,18 @@ async function startHands(video, {maxHands=1, onResults, width=320, height=240, 
   await cam.start();
   return { stop(){ stopped=true; try{cam.stop()}catch{} if(video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; } try{hands.close()}catch{} } };
 }
+async function startPose(video, {onResults, width=480, height=360}){
+  await loadScript(MP+'camera_utils/camera_utils.js');
+  await loadScript(MP+'drawing_utils/drawing_utils.js');
+  await loadScript(MP+'pose/pose.js');
+  let stopped=false;
+  const pose = new Pose({locateFile: f => MP+'pose/'+f});
+  pose.setOptions({modelComplexity:0, smoothLandmarks:true, minDetectionConfidence:.5, minTrackingConfidence:.5});
+  pose.onResults(r => { if(!stopped) onResults(r); });
+  const cam = new Camera(video, {onFrame: async()=>{ if(!stopped) await pose.send({image:video}); }, width, height});
+  await cam.start();
+  return { stop(){ stopped=true; try{cam.stop()}catch{} if(video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; } try{pose.close()}catch{} } };
+}
 async function openMic(fft=512){
   const stream = await navigator.mediaDevices.getUserMedia({audio:true});
   const ctx = new (window.AudioContext||window.webkitAudioContext)();
@@ -750,6 +762,91 @@ const MataGame = (() => {
   };
 })();
 
+/* ---------- 8. Regang Meja (kamera AI pose / mod panduan) ---------- */
+const RegangGame = (() => {
+  const HOLD=8; // saat setiap pose
+  // stick figure: [lengan kiri skrin], [lengan kanan skrin] sebagai titik siku & tangan relatif bahu; tilt kepala (darjah)
+  const POSES=[
+    { id:'atas',  name:'Regang ke atas',          tip:'Angkat kedua-dua tangan tinggi melepasi kepala. Tarik nafas, panjangkan badan.', fig:{L:[[-14,-22],[-10,-48]],R:[[14,-22],[10,-48]],tilt:0} },
+    { id:'kiri',  name:'Leher: condong ke kiri',  tip:'Telinga kiri perlahan-lahan ke arah bahu kiri. Bahu kekal rendah.', fig:{L:[[-14,18],[-16,40]],R:[[14,18],[16,40]],tilt:-22} },
+    { id:'kanan', name:'Leher: condong ke kanan', tip:'Telinga kanan perlahan-lahan ke arah bahu kanan.', fig:{L:[[-14,18],[-16,40]],R:[[14,18],[16,40]],tilt:22} },
+    { id:'T',     name:'Buka dada',               tip:'Depangkan kedua-dua tangan ke sisi paras bahu, tarik bilah bahu ke belakang.', fig:{L:[[-24,0],[-46,0]],R:[[24,0],[46,0]],tilt:0} },
+    { id:'sisiK', name:'Regang sisi (tangan kanan)', tip:'Tangan kanan ke atas kepala, condong sedikit ke kiri. Tangan kiri rehat di bawah.', fig:{L:[[-14,18],[-16,40]],R:[[16,-20],[4,-46]],tilt:-8} },
+    { id:'sisiL', name:'Regang sisi (tangan kiri)',  tip:'Tangan kiri ke atas kepala, condong sedikit ke kanan.', fig:{L:[[-16,-20],[-4,-46]],R:[[14,18],[16,40]],tilt:8} },
+  ];
+  // nota: R = tangan kanan pengguna (dipaparkan di kanan skrin kerana video dicerminkan)
+  function figSVG(f,size=120){ const sx=60, sy=52, P=(o)=>`${sx+o[0]},${sy+o[1]}`;
+    const arm=(side,pts)=>`<polyline points="${sx+side*14},${sy} ${P(pts[0])} ${P(pts[1])}" fill="none" stroke="#0e7490" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<svg viewBox="0 0 120 120" width="${size}" height="${size}">
+      <line x1="${sx-14}" y1="${sy}" x2="${sx+14}" y2="${sy}" stroke="#0e7490" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${sx}" y1="${sy}" x2="${sx}" y2="${sy+40}" stroke="#0e7490" stroke-width="6" stroke-linecap="round"/>
+      <rect x="${sx-26}" y="${sy+40}" width="52" height="10" rx="5" fill="#a5f3fc"/>
+      ${arm(-1,f.L)}${arm(1,f.R)}
+      <g transform="rotate(${f.tilt} ${sx} ${sy-4})"><circle cx="${sx}" cy="${sy-18}" r="12" fill="#22d3ee" stroke="#0e7490" stroke-width="3"/></g></svg>`; }
+  // pengesanan pose daripada landmark MediaPipe (koordinat imej asal, belum dicermin)
+  function detect(id, L){ if(!L) return false; const v=i=>L[i]&&(L[i].visibility??1)>.5;
+    if(![0,11,12].every(v)) return false;
+    const nose=L[0], lS=L[11], rS=L[12], sw=Math.abs(lS.x-rS.x)||.2, shY=(lS.y+rS.y)/2;
+    const lW=L[15], rW=L[16];
+    const up=w=>w && (w.visibility??1)>.4 && w.y < nose.y - .03;
+    const down=w=>!w || (w.visibility??1)<.4 || w.y > shY;
+    if(id==='atas') return up(lW)&&up(rW);
+    if(id==='kiri'||id==='kanan'){ if(!v(7)||!v(8)) return false; const ang=Math.atan2(L[7].y-L[8].y, Math.abs(L[7].x-L[8].x))*180/Math.PI; return id==='kiri'? ang>14 : ang<-14; }
+    if(id==='T'){ const side=(w,s)=>w&&(w.visibility??1)>.4&&Math.abs(w.y-s.y)<sw*.6&&Math.abs(w.x-s.x)>sw*1.1; return side(lW,lS)&&side(rW,rS); }
+    if(id==='sisiK') return up(rW)&&down(lW);
+    if(id==='sisiL') return up(lW)&&down(rW);
+    return false; }
+  let root, tracker=null, iv=0, alive=false, mode='cam', idx=0, held=0, seen=false, last=0, cv, cx, ctxA=null, done=[];
+  const chime=()=>{ try{ ctxA=ctxA||new (window.AudioContext||window.webkitAudioContext)(); beep(ctxA,{freq:880,dur:.15,vol:.12}); setTimeout(()=>beep(ctxA,{freq:1320,dur:.25,vol:.12}),150);}catch{} };
+  function intro(){ $('#rgStage',root).innerHTML=`<div class="grid grid-cols-3 md:grid-cols-6 gap-2 max-w-xl mx-auto mb-5">${POSES.map(p=>`<div class="bg-white rounded-2xl p-1 shadow-sm">${figSVG(p.fig,80)}<div class="text-[10px] font-bold text-gray-600 leading-tight pb-1">${p.name}</div></div>`).join('')}</div>
+      <p class="text-sm text-gray-600 mb-4">6 regangan × ${HOLD} saat (±1½ minit). Duduk tegak, pastikan kepala, bahu dan tangan kelihatan dalam kamera.</p>
+      <div class="flex flex-col md:flex-row justify-center gap-3">
+        <button id="rgCam" class="btn-bounce bg-cyan-500 text-white font-bold py-3 px-8 rounded-full shadow-lg"><i class="fas fa-video mr-2"></i>Dengan Kamera AI</button>
+        <button id="rgMan" class="btn-bounce bg-white border-2 border-cyan-300 text-cyan-700 font-bold py-3 px-8 rounded-full"><i class="fas fa-stopwatch mr-2"></i>Tanpa Kamera (ikut masa)</button></div>
+      <p id="rgLoad" class="hidden text-cyan-600 font-bold mt-3"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat turun model AI...</p>
+      <p class="text-xs text-gray-400 mt-3"><i class="fas fa-shield-alt"></i> Video diproses dalam peranti anda sahaja, tiada rakaman dihantar.</p>`;
+    $('#rgMan',root).onclick=()=>run('man');
+    $('#rgCam',root).onclick=async()=>{ $('#rgLoad',root).classList.remove('hidden'); $('#rgCam',root).disabled=true; await run('cam'); }; }
+  async function run(m){ mode=m; idx=0; done=[];
+    $('#rgStage',root).innerHTML=`<div class="max-w-2xl mx-auto">
+      <div class="flex justify-center gap-1 mb-3">${POSES.map((_,i)=>`<span class="rg-dot w-3 h-3 rounded-full bg-gray-300"></span>`).join('')}</div>
+      <div class="grid md:grid-cols-2 gap-4 items-center">
+        <div class="bg-white rounded-3xl p-4 shadow-sm"><div id="rgFig" class="flex justify-center"></div><h3 id="rgName" class="text-xl font-extrabold text-cyan-700"></h3><p id="rgTip" class="text-sm text-gray-600 mt-1"></p>
+          <div class="mt-3 relative h-4 bg-gray-100 rounded-full overflow-hidden"><div id="rgBar" class="h-4 bg-gradient-to-r from-cyan-400 to-emerald-400" style="width:0;transition:width .2s"></div></div>
+          <div id="rgStat" class="text-sm font-bold mt-2 h-5"></div>
+          <button id="rgSkip" class="text-xs text-gray-400 mt-2 underline">Langkau</button></div>
+        <div id="rgCamBox" class="${m==='cam'?'':'hidden'} camera-box" style="border-color:#06b6d4"><video id="rgVid" autoplay playsinline muted></video><canvas id="rgCv"></canvas></div>
+      </div></div>`;
+    $('#rgSkip',root).onclick=()=>next(false);
+    if(m==='cam'){ cv=$('#rgCv',root); cx=cv.getContext('2d'); cv.width=480; cv.height=360;
+      try{ tracker=await startPose($('#rgVid',root),{onResults:onRes}); }
+      catch(e){ alert('Kamera gagal diakses. Bertukar ke mod tanpa kamera.'); mode='man'; $('#rgCamBox',root).classList.add('hidden'); } }
+    show(); last=performance.now(); clearInterval(iv); iv=setInterval(tickLoop,100); }
+  function show(){ const p=POSES[idx]; held=0; seen=false; $('#rgFig',root).innerHTML=figSVG(p.fig,140); $('#rgName',root).textContent=`${idx+1}. ${p.name}`; $('#rgTip',root).textContent=p.tip;
+    $$('.rg-dot',root).forEach((d,i)=>d.className='rg-dot w-3 h-3 rounded-full '+(i<idx?(done[i]?'bg-emerald-500':'bg-gray-400'):i===idx?'bg-cyan-500 scale-125':'bg-gray-300')); }
+  function onRes(r){ if(!alive) return; cx.clearRect(0,0,cv.width,cv.height);
+    if(r.poseLandmarks){ drawConnectors(cx,r.poseLandmarks,POSE_CONNECTIONS,{color:'#ffffff',lineWidth:3}); drawLandmarks(cx,r.poseLandmarks,{color:'#06b6d4',radius:3}); }
+    seen=detect(POSES[idx].id, r.poseLandmarks); }
+  function tickLoop(){ if(!alive) return; const now=performance.now(), dt=(now-last)/1000; last=now;
+    const ok = mode==='man' ? true : seen;
+    held = ok ? held+dt : Math.max(0, held-dt*.5);
+    $('#rgBar',root).style.width=Math.min(100,held/HOLD*100)+'%';
+    $('#rgStat',root).innerHTML = mode==='man' ? `<span class="text-cyan-700">Tahan… ${Math.max(0,Math.ceil(HOLD-held))} s</span>` : ok ? `<span class="text-emerald-600"><i class="fas fa-check-circle"></i> Bagus! Tahan… ${Math.max(0,Math.ceil(HOLD-held))} s</span>` : '<span class="text-gray-400">Ikut gambar rajah…</span>';
+    if(held>=HOLD) next(true); }
+  function next(ok){ done[idx]=ok; if(ok) chime(); idx++; if(idx>=POSES.length) return finish(); show(); }
+  function finish(){ clearInterval(iv); if(tracker){ tracker.stop(); tracker=null; } const n=done.filter(Boolean).length;
+    $('#rgStage',root).innerHTML=`<div class="text-6xl mb-2">🙆</div><h3 class="text-2xl font-extrabold text-cyan-700 mb-1">Badan dah segar!</h3>
+      <p class="text-gray-600 mb-4">${n}/${POSES.length} regangan selesai.</p>
+      <div class="bg-white/90 rounded-2xl p-4 text-left text-sm max-w-md mx-auto mb-4 shadow-sm"><b>Tip:</b><ul class="list-disc list-inside text-gray-700 mt-1 space-y-1"><li>Bangun dan bergerak sekurang-kurangnya sekali setiap jam.</li><li>Regang perlahan, jangan sampai sakit.</li><li>Ada sakit leher, bahu atau belakang yang berterusan? Dapatkan nasihat pegawai perubatan atau fisioterapi.</li></ul></div>
+      <button id="rgAgain" class="bg-cyan-500 text-white font-bold py-2 px-8 rounded-full">Ulang</button>`;
+    $('#rgAgain',root).onclick=intro; }
+  return {
+    _detect: detect,
+    mount(el){ root=el; alive=true; el.innerHTML=`<h2 class="text-3xl md:text-4xl font-extrabold text-cyan-600 mb-2">Regang Meja 🙆</h2><p class="text-gray-600 mb-5">Regangan ringan di kerusi untuk leher, bahu dan belakang.</p><div id="rgStage"></div>`; intro(); },
+    unmount(){ alive=false; clearInterval(iv); if(tracker){ tracker.stop(); tracker=null; } if(ctxA&&ctxA.state!=='closed') ctxA.close(); ctxA=null; }
+  };
+})();
+
 /* =====================================================================
  ► GAMES — DAFTAR PERMAINAN (tambah game baru di sini)
    type:'builtin' → modul dalam fail ini
@@ -767,6 +864,7 @@ const MataGame = (() => {
 const GAMES = [
   { id:'tenang',  title:'Tenang 1 Minit',        emoji:'🌬️', tag:'Pernafasan', color:'cyan',   desc:'Pernafasan kotak 4-4-4-4 untuk tenangkan minda dengan segera.', type:'builtin', module:BreathingGame, free:true },
   { id:'mata',    title:'Rehat Mata 20-20-20',   emoji:'👀', tag:'Mata', color:'sky', desc:'Ikut titik, kelip mata dan pandang jauh. ±1½ minit untuk mata yang penat menghadap skrin.', type:'builtin', module:MataGame, free:true },
+  { id:'regang',  title:'Regang Meja',           emoji:'🙆', tag:'Kamera AI / Masa', color:'emerald', desc:'6 regangan ringan di kerusi. Kamera AI mengesahkan pose anda, atau ikut masa sahaja.', type:'builtin', module:RegangGame, free:true },
   { id:'padan',   title:'Padan Minda',           emoji:'💚😊', tag:'Sentuh',     color:'rose',   desc:'Padankan simbol minda sihat. Kutip bintang dan kata-kata positif setiap tahap.', type:'builtin', module:PadanMinda, badge:'BARU' },
   { id:'tepuk',   title:'Irama Tepuk Tangan',    emoji:'👏', tag:'Mikrofon',   color:'pink',   desc:'Tiru rentak tepukan komputer.', type:'builtin', module:ClapGame },
   { id:'isyarat', title:'Ketua Gerak Isyarat',   emoji:'✌️🤟', tag:'Kamera AI', color:'blue',  desc:'Uji koordinasi dengan isyarat rawak menggunakan dua tangan.', type:'builtin', module:GestureGame, badge:'SUKAR!' },
@@ -821,13 +919,13 @@ const XBreak = {
     const dots=Array.from({length:XBREAK.dailySessions},(_,i)=>`<span class="inline-block w-3 h-3 rounded-full mx-0.5 ${i<st.used?'bg-gray-300':'bg-green-500'}"></span>`).join('');
     return `<div class="max-w-2xl mx-auto mb-8 bg-white/85 rounded-2xl p-4 shadow-sm border border-blue-100 text-sm text-center">
       <div class="font-bold text-gray-700 mb-1">${dots} &nbsp; Baki sesi X-Break hari ini: <span class="text-blue-700">${left}/${XBREAK.dailySessions}</span></div>
-      <div class="text-gray-500">${act?'<b class="text-purple-700">Sesi sedang berjalan</b> — anda boleh tukar permainan dalam baki masa yang sama.':`Setiap sesi ${XBREAK.sessionMin} minit (boleh lanjut ${XBREAK.extendMin} minit sekali). <b>Tenang 1 Minit</b> dan <b>Rehat Mata</b> tiada had.`}</div></div>`;
+      <div class="text-gray-500">${act?'<b class="text-purple-700">Sesi sedang berjalan</b> — anda boleh tukar permainan dalam baki masa yang sama.':`Setiap sesi ${XBREAK.sessionMin} minit (boleh lanjut ${XBREAK.extendMin} minit sekali). <b>Tenang 1 Minit</b>, <b>Rehat Mata</b> dan <b>Regang Meja</b> tiada had.`}</div></div>`;
   }
 };
 
 function renderGamesGrid(){
   const locked = !XBreak.active() && XBreak.left()===0;
-  $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Tenang 1 Minit dan Rehat Mata masih boleh digunakan.</span></div>`:'');
+  $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Tenang 1 Minit, Rehat Mata dan Regang Meja masih boleh digunakan.</span></div>`:'');
   $('#gamesGrid').innerHTML = GAMES.map((g,i)=>{
     if(g.status==='soon') return `<div class="bg-gray-100/60 p-6 rounded-3xl border-2 border-dashed border-gray-300 text-center opacity-70 flex flex-col justify-center"><div class="text-4xl mb-3 grayscale">${g.emoji}</div><h3 class="text-sm font-bold text-gray-500 mb-2">${esc(g.title)}</h3><span class="text-xs bg-gray-200 text-gray-600 px-3 py-1 rounded-full font-bold w-max mx-auto">Akan Datang</span></div>`;
     const c=g.color||'blue', off=locked&&!g.free;
