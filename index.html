@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyRehatMinda · JKN Kedah</title>
+<meta name="theme-color" content="#7c3aed">
+<!--
+=====================================================================
+ MyRehatMinda — X-Break & Kesejahteraan Minda Warga JKN Kedah
+=====================================================================
+ Struktur fail (cari tanda ►):
+  ► CONFIG ............ tetapan app, Firebase (kaunter), maklumat UPsK
+  ► GAMES ............. DAFTAR PERMAINAN — tambah game baru di sini
+  ► Stats ............. kaunter pengguna (Firebase Firestore)
+  ► Router ............ navigasi #/menu, #/saringan, #/games ...
+  ► Saringan .......... Whooley + GAD-2 → PHQ-9 / GAD-7 (boleh tanpa nama)
+  ► Rujukan ........... borang rujukan kendiri (BKI/1/11 diubah suai)
+  ► Audit ............. Audit Tangki Tenaga
+  ► Modul game ........ Breathing, Clap, Gesture, Scream, Kucing, Cawan
+
+ CARA TAMBAH GAME BARU (pilih satu):
+  A) Game di repo/URL lain → tambah 1 objek dalam GAMES:
+       { id:'kodunik', title:'Nama', emoji:'🎯', desc:'...', tag:'Sentuh',
+         color:'rose', type:'link', url:'https://.../', open:'frame' }
+     open:'frame' = dibuka dalam app; open:'tab' = tab baru.
+     (Atau letak fail games.json di folder yang sama — lihat loadExtraGames)
+  B) Game dalam fail ini → tulis modul { mount(el), unmount() }
+     dan daftar: { id:'x', ..., type:'builtin', module: NamaModul }
+=====================================================================
+-->
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+body{font-family:'Fredoka',sans-serif;min-height:100vh;overflow-x:hidden}
+.bg-animated{background:linear-gradient(-45deg,#e0c3fc,#8ec5fc,#a1c4fd,#c2e9fb);background-size:400% 400%;animation:gradientBG 15s ease infinite;position:fixed;inset:0;z-index:-2}
+@keyframes gradientBG{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.particles-container{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.particle{position:absolute;background:rgba(255,255,255,.4);border-radius:50%;animation:floatUp linear infinite}
+@keyframes floatUp{0%{transform:translateY(100vh) scale(.5);opacity:.8}100%{transform:translateY(-20vh) scale(1.5);opacity:0}}
+.glass-card{background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-radius:30px;box-shadow:0 10px 40px rgba(31,38,135,.15);border:2px solid rgba(255,255,255,.6)}
+.btn-bounce{transition:all .3s cubic-bezier(.175,.885,.32,1.275)}
+.btn-bounce:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,.15)}
+.fade-in{animation:fadeIn .5s ease-out both}
+@keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.pop-in{animation:popIn .45s cubic-bezier(.175,.885,.32,1.275) both}
+@keyframes popIn{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
+.view{display:none}.view.active{display:block}
+.card-tile{background:rgba(255,255,255,.9);border-radius:24px;box-shadow:0 6px 20px rgba(0,0,0,.08);transition:all .25s;cursor:pointer}
+.card-tile:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.14)}
+/* pilihan jawapan */
+.opt{border:2px solid #e5e7eb;border-radius:14px;padding:.6rem .8rem;cursor:pointer;transition:all .2s;background:#fff;text-align:center;font-weight:500}
+.opt:hover{border-color:#a78bfa}
+.opt.sel{border-color:#7c3aed;background:#ede9fe;color:#5b21b6;font-weight:700}
+.chip{display:inline-block;border:2px solid #e5e7eb;border-radius:999px;padding:.3rem .8rem;margin:.2rem;cursor:pointer;font-size:.85rem;background:#fff;user-select:none}
+.chip.sel{border-color:#db2777;background:#fce7f3;color:#9d174d;font-weight:600}
+.inp{width:100%;padding:.6rem .9rem;border:2px solid #e5e7eb;border-radius:12px;outline:none;background:#fff}
+.inp:focus{border-color:#8b5cf6;box-shadow:0 0 0 4px #ede9fe}
+.lbl{display:block;font-size:.85rem;font-weight:700;color:#374151;margin-bottom:.3rem}
+/* emoji radio audit */
+.emoji-radio input{display:none}
+.emoji-wrapper{display:flex;align-items:center;justify-content:center;width:55px;height:55px;border-radius:50%;margin:0 auto 5px;transition:all .35s;filter:grayscale(100%);opacity:.6;border:2px solid transparent}
+.emoji-radio label{cursor:pointer;display:block}
+.emoji-radio label:hover .emoji-wrapper{filter:none;opacity:1;transform:scale(1.1)}
+.emoji-radio input:checked+label .emoji-wrapper{filter:none;opacity:1;transform:scale(1.2);background:#ede9fe;border-color:#7c3aed;box-shadow:0 0 16px rgba(124,58,237,.4)}
+.emoji-radio input:checked+label .emoji-text{color:#6d28d9;font-weight:700}
+.tank-container{width:70px;height:200px;background:rgba(255,255,255,.8);border:4px solid #fff;border-radius:40px;position:relative;overflow:hidden;box-shadow:inset 0 0 10px rgba(0,0,0,.1);margin:0 auto}
+.tank-liquid{position:absolute;bottom:0;left:0;width:100%;transition:height 1.5s cubic-bezier(.4,0,.2,1)}
+.confetti{position:fixed;width:10px;height:10px;z-index:50;animation:fall linear forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(-10vh) rotate(0)}100%{opacity:0;transform:translateY(100vh) rotate(360deg)}}
+/* game shared */
+.camera-box{position:relative;width:100%;max-width:400px;margin:0 auto;border-radius:20px;overflow:hidden;border:4px solid #3b82f6;background:#000;aspect-ratio:4/3}
+.camera-box video,.camera-box canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.timer-bar-container{width:100%;height:15px;background:#e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.timer-bar{height:100%;background:#4ade80;width:100%;transition:width .1s linear}
+.mini-cam-preview{position:absolute;top:10px;right:10px;width:80px;height:60px;border-radius:10px;border:2px solid #fff;background:#000;overflow:hidden;z-index:10;opacity:.85}
+.mini-cam-preview video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.clap-indicator{width:120px;height:120px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:4rem;transition:all .1s;background:#fdf2f8;border:8px solid #fbcfe8;position:relative}
+.clap-detected{transform:scale(1.3);border-color:#ec4899;background:#fbcfe8;box-shadow:0 0 30px rgba(236,72,153,.6)}
+.scream-meter{position:relative;width:100px;height:300px;background:#1a1a1a;margin:24px auto;border-radius:20px;border:4px solid #333}
+.scream-bar{position:absolute;bottom:0;width:100%;height:0;background:linear-gradient(to top,#00ff00,#ffff00,#ff416c);transition:height .1s;border-radius:0 0 15px 15px}
+.scream-peak{position:absolute;bottom:0;width:100%;height:4px;background:#fff;box-shadow:0 0 12px #fff;z-index:2}
+.scream-peak span{position:absolute;right:-72px;background:#fff;color:#000;padding:2px 6px;border-radius:5px;font-size:.8rem;font-weight:700;transform:translateY(-50%);border:1px solid #ddd}
+.custom-game-container{position:relative;width:100%;max-width:400px;height:450px;margin:0 auto;border-radius:20px;overflow:hidden;touch-action:none}
+.game-canvas{display:block;width:100%;height:100%;cursor:pointer}
+.breath-circle{width:200px;height:200px;border-radius:50%;margin:0 auto;background:radial-gradient(circle,#a5f3fc,#22d3ee);box-shadow:0 0 50px rgba(34,211,238,.5);transform:scale(.55);transition:transform 4s ease-in-out;display:flex;align-items:center;justify-content:center;color:#0e7490;font-weight:700;font-size:1.3rem}
+.frame-wrap{width:100%;height:75vh;border-radius:20px;overflow:hidden;border:3px solid #c7d2fe;background:#fff}
+.frame-wrap iframe{width:100%;height:100%;border:0}
+
+/* ===== BORANG BKI/1/11 (rujukan kendiri) ===== */
+.bki{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9pt;line-height:1.2;background:#fff}
+.bki .page{width:190mm;margin:0 auto;padding:2mm 0;box-sizing:border-box}
+.bki .page+.page{page-break-before:always;break-before:page}
+.bki table{width:100%;border-collapse:collapse}
+.bki td,.bki th{border:1px solid #000;padding:2px 4px;vertical-align:top}
+.bki .nob td{border:none}
+.bki .ver{border:1.5px solid #000;font-weight:700;text-align:center;padding:1px 8px;font-size:9pt}
+.bki .ttl{border:1.5px solid #000;text-align:center;padding:3px}
+.bki .ck{display:inline-block;width:10px;height:10px;border:1px solid #000;border-radius:50%;margin-right:3px;position:relative;top:1px;font-size:8pt;line-height:9px;text-align:center}
+.bki .ck.on::after{content:'✓';position:absolute;left:0;top:-2px;font-weight:700;font-size:10pt}
+.bki .h{font-weight:700;white-space:nowrap}
+.bki .sec{border:1.5px solid #000;margin-top:4px;padding:3px 5px}
+.bki .fill{font-family:'Courier New',monospace;font-weight:700;color:#1e3a8a}
+.bki .small{font-size:8pt}
+.bki .ex{font-style:italic;font-weight:400;font-size:8pt}
+.bki .grid4 td{border:1px solid #000;width:25%;font-size:8.5pt}
+#printRoot{display:none}
+@media print{
+  @page{size:A4;margin:8mm}
+  body{background:#fff!important;padding:0!important}
+  body.print-mode>*:not(#printRoot){display:none!important}
+  body.print-mode #printRoot{display:block!important}
+  .bki .fill{color:#000}
+}
+</style>
+</head>
+<body class="p-3 md:p-8 text-gray-700">
+<div class="bg-animated"></div>
+<div class="particles-container" id="particles"></div>
+
+<!-- Bar atas -->
+<div class="max-w-6xl mx-auto flex items-center justify-between mb-3 px-2">
+  <a href="#/menu" class="flex items-center gap-2 font-extrabold text-purple-700 text-xl"><span class="text-2xl">🌿</span> MyRehatMinda</a>
+  <div class="text-xs md:text-sm font-bold text-gray-600 bg-white/70 px-3 py-1 rounded-full">JKN Kedah · X-Break</div>
+</div>
+
+<main class="max-w-6xl mx-auto glass-card p-5 md:p-10 relative" style="overflow-wrap:anywhere;overflow-x:hidden">
+
+<!-- ================= MENU ================= -->
+<section id="view-menu" class="view text-center py-4">
+  <div class="text-6xl mb-4 animate-bounce" style="animation-duration:2s">🌿🧠</div>
+  <h1 class="text-4xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-blue-600 mb-3">MyRehatMinda</h1>
+  <p class="text-lg text-gray-600 mb-2 font-medium">Rehat sekejap, tenangkan fikiran, kenali tahap kesejahteraan minda anda.</p>
+  <p class="text-sm text-gray-500 mb-8">Untuk warga Jabatan Kesihatan Negeri Kedah</p>
+
+  <div class="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto text-left">
+    <a href="#/saringan" class="card-tile p-6 border-2 border-pink-200 block">
+      <div class="text-5xl mb-3">💬</div>
+      <h2 class="text-2xl font-extrabold text-pink-700 mb-1">Are You OK? Jom Mulakan Saringan</h2>
+      <p class="text-gray-600 text-sm">Semak tahap kemurungan & kebimbangan. <b>Boleh tanpa nama.</b> Dapatkan nasihat dan jana borang rujukan kendiri jika perlu.</p>
+    </a>
+    <a href="#/audit" class="card-tile p-6 border-2 border-purple-200 block">
+      <div class="text-5xl mb-3">🔋</div>
+      <h2 class="text-2xl font-extrabold text-purple-700 mb-1">Audit Tangki Tenaga</h2>
+      <p class="text-gray-600 text-sm">Ukur tenaga Fizikal, Mental, Emosi & Tingkah Laku, kemudian bina pelan tindakan anda.</p>
+    </a>
+    <a href="#/games" class="card-tile p-6 border-2 border-blue-200 block">
+      <div class="text-5xl mb-3">🎮</div>
+      <h2 class="text-2xl font-extrabold text-blue-700 mb-1">X-Break: Gim Minda</h2>
+      <p class="text-gray-600 text-sm">Rehat 3–5 minit. Latihan pernafasan, asah fokus dan lepaskan tekanan melalui permainan interaktif.</p>
+    </a>
+  </div>
+
+  <div id="usageCounter" class="mt-10 inline-flex flex-wrap justify-center items-center gap-3 bg-white/80 px-5 py-3 rounded-2xl shadow-sm border border-purple-100 text-sm"></div>
+  <div class="mt-3"><a href="#/stats" class="text-xs text-gray-500 hover:text-purple-700 font-bold"><i class="fas fa-chart-bar"></i> Statistik penggunaan</a></div>
+  <div id="helpBanner" class="mt-8"></div>
+</section>
+
+<!-- ================= GAMES HUB ================= -->
+<section id="view-games" class="view">
+  <div class="text-center mb-8">
+    <h2 class="text-4xl md:text-5xl font-extrabold text-blue-700 mb-2">X-Break: Gim Minda 🧠</h2>
+    <p class="text-lg text-gray-600">Pilih satu. Beberapa minit sahaja sudah cukup untuk segarkan minda.</p>
+  </div>
+  <div id="gamesBanner"></div>
+  <div id="gamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10"></div>
+  <div class="text-center"><a href="#/menu" class="text-gray-500 font-bold hover:text-gray-800"><i class="fas fa-home"></i> Menu Utama</a></div>
+</section>
+
+<!-- ================= GAME HOST ================= -->
+<section id="view-game" class="view text-center">
+  <div id="gameHost"></div>
+  <a href="#/games" class="inline-block mt-8 text-gray-500 font-bold hover:text-gray-800"><i class="fas fa-arrow-left"></i> Berhenti & Kembali</a>
+</section>
+
+<!-- ================= SARINGAN ================= -->
+<section id="view-saringan" class="view"><div id="sarRoot"></div></section>
+
+<!-- ================= RUJUKAN ================= -->
+<section id="view-rujukan" class="view"><div id="rujRoot"></div></section>
+
+<!-- ================= AUDIT ================= -->
+<section id="view-audit" class="view"><div id="auditRoot"></div></section>
+
+<!-- ================= STATS ================= -->
+<section id="view-stats" class="view"><div id="statsRoot"></div></section>
+
+</main>
+<p class="text-center text-xs text-gray-600 mt-6">© Unit NCD, Jabatan Kesihatan Negeri Kedah · MyRehatMinda bukan alat diagnosis.</p>
+
+<div id="xbPill" class="hidden"></div>
+<div id="xbOverlay" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"></div>
+<div id="printRoot" class="bki"></div>
+
+<script>
+/* =====================================================================
+ ► CONFIG
+===================================================================== */
+const CONFIG = {
+  appName: 'MyRehatMinda',
+  // Tarikh mula kaunter dikira (dipaparkan "sejak ...")
+  launchDate: '2026-12-09',
+  // Kaunter pengguna: isi config Firebase (Project settings → Your apps → Web).
+  // Biarkan null jika belum disediakan — app tetap berfungsi tanpa kaunter.
+  firebase: {
+    apiKey: "AIzaSyD4UsexVcH8lltjW0k-m_XfIiH0hZpujRk",
+    authDomain: "myrehatminda.firebaseapp.com",
+    projectId: "myrehatminda",
+    storageBucket: "myrehatminda.firebasestorage.app",
+    messagingSenderId: "380816438530",
+    appId: "1:380816438530:web:0f93e23ecf2d281001be1b"
+  },
+  /* contoh:
+  firebase: {
+    apiKey: "AIza...", authDomain: "myrehatminda.firebaseapp.com",
+    projectId: "myrehatminda", appId: "1:...:web:..."
+  }, */
+  statsCollection: 'myrehatminda_stats',   // dokumen 'global'
+  dailyCollection: 'myrehatminda_harian',  // dokumen YYYY-MM-DD
+  upsk: {
+    nama: 'UNIT PSIKOLOGI KAUNSELING',
+    alamat: ['JABATAN KESIHATAN NEGERI KEDAH','JALAN KUALA KEDAH','SIMPANG KUALA','05400 ALOR SETAR','KEDAH DARUL AMAN'],
+    tel: '04-774 1074/ 1075/ 2339',
+    faks: '04-774 1073',
+    emel: '' // isi jika UPsK mahu terima borang melalui emel
+  },
+  links: {
+    ipw: 'https://ncdjknkedah.github.io/mymindgames/ipw.html'
+  }
+};
+const JATA = 'data:image/png;base64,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';
+
+/* ---------- utiliti ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const todayKL = () => new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kuala_Lumpur'});
+const fmtDate = (d) => new Date(d + (d.length===10?'T00:00:00':'')).toLocaleDateString('ms-MY',{day:'numeric',month:'short',year:'numeric'});
+const nowStr = () => new Date().toLocaleString('ms-MY',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function loadScript(src){ return new Promise((res,rej)=>{ if($(`script[src="${src}"]`)) return res(); const s=document.createElement('script'); s.src=src; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Gagal muat '+src)); document.head.appendChild(s); }); }
+function lsGet(k){ try{return localStorage.getItem(k)}catch{return null} }
+function lsSet(k,v){ try{localStorage.setItem(k,v)}catch{} }
+function ssGet(k){ try{return sessionStorage.getItem(k)}catch{return null} }
+function ssSet(k,v){ try{sessionStorage.setItem(k,v)}catch{} }
+
+(function particles(){ const c=$('#particles'); for(let i=0;i<15;i++){ const d=document.createElement('div'); d.className='particle'; const s=Math.random()*40+10; Object.assign(d.style,{width:s+'px',height:s+'px',left:Math.random()*100+'vw',animationDuration:(Math.random()*10+5)+'s'}); c.appendChild(d);} })();
+
+const HELP_HTML = `
+<div class="bg-gradient-to-r from-teal-500 to-cyan-600 p-6 rounded-3xl shadow-xl text-white text-left">
+  <div class="flex flex-col md:flex-row items-center gap-6 justify-between">
+    <div>
+      <div class="inline-block bg-white/20 px-3 py-1 rounded-full text-xs font-bold mb-2 tracking-widest uppercase">Ruang Selamat</div>
+      <h3 class="text-2xl font-extrabold mb-1">Perlukan seseorang untuk bercakap?</h3>
+      <p class="text-teal-50 text-sm">Talian HEAL KKM <b>15555</b> (8 pagi – 12 tengah malam) · Befrienders <b>03-7627 2929</b> (24 jam) · Unit Psikologi Kaunseling JKN Kedah <b>04-774 1074</b>. Kecemasan: <b>999</b>.</p>
+    </div>
+    <a href="tel:15555" class="btn-bounce flex-shrink-0 flex items-center gap-3 bg-white text-teal-600 font-extrabold text-2xl py-3 px-8 rounded-full shadow-lg"><i class="fas fa-phone-alt"></i> 15555</a>
+  </div>
+</div>`;
+$('#helpBanner').innerHTML = HELP_HTML;
+
+/* =====================================================================
+ ► Hand tracking & mic helpers (dimuat bila perlu sahaja)
+===================================================================== */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/';
+async function startHands(video, {maxHands=1, onResults, width=320, height=240, conf=0.6}){
+  await loadScript(MP+'camera_utils/camera_utils.js');
+  await loadScript(MP+'drawing_utils/drawing_utils.js');
+  await loadScript(MP+'hands/hands.js');
+  let stopped=false;
+  const hands = new Hands({locateFile: f => MP+'hands/'+f});
+  hands.setOptions({maxNumHands:maxHands, modelComplexity:1, minDetectionConfidence:conf, minTrackingConfidence:conf});
+  hands.onResults(r => { if(!stopped) onResults(r); });
+  const cam = new Camera(video, {onFrame: async()=>{ if(!stopped) await hands.send({image:video}); }, width, height});
+  await cam.start();
+  return { stop(){ stopped=true; try{cam.stop()}catch{} if(video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; } try{hands.close()}catch{} } };
+}
+async function openMic(fft=512){
+  const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended') await ctx.resume();
+  const analyser = ctx.createAnalyser(); analyser.fftSize=fft; analyser.smoothingTimeConstant=0.2;
+  const src = ctx.createMediaStreamSource(stream); src.connect(analyser);
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  return { ctx, analyser,
+    level(){ analyser.getByteFrequencyData(data); let s=0; for(const v of data) s+=v; return s/data.length; },
+    stop(){ try{src.disconnect()}catch{} stream.getTracks().forEach(t=>t.stop()); if(ctx.state!=='closed') ctx.close(); } };
+}
+function beep(ctx, {freq=800, dur=.1, type='sine', vol=.1}={}){
+  if(!ctx) return; const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime+dur);
+  o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+dur);
+}
+
+/* =====================================================================
+ ► MODUL GAME (setiap modul: mount(el) & unmount())
+===================================================================== */
+
+/* ---------- 0. Tenang 1 Minit (pernafasan kotak) ---------- */
+const BreathingGame = (() => {
+  let timers=[], root;
+  const phases=[['Tarik nafas',1],['Tahan',1],['Hembus',.55],['Tahan',.55]];
+  return {
+    mount(el){ root=el;
+      el.innerHTML=`<h2 class="text-4xl font-extrabold text-cyan-600 mb-2">Tenang 1 Minit 🌬️</h2>
+      <p class="text-gray-600 mb-8">Pernafasan kotak 4-4-4-4. Ikut bulatan: tarik, tahan, hembus, tahan.</p>
+      <div class="breath-circle mb-6" id="bc"><span id="bt">Sedia</span></div>
+      <div class="text-3xl font-extrabold text-cyan-700 mb-6" id="bn">&nbsp;</div>
+      <button id="bs" class="btn-bounce bg-cyan-500 text-white font-bold py-3 px-10 rounded-full text-lg shadow-lg">Mula</button>
+      <p class="text-xs text-gray-500 mt-4">4 kitaran ≈ 64 saat. Duduk selesa dan lepaskan bahu anda.</p>`;
+      $('#bs',el).onclick=()=>this.run();
+    },
+    run(){ this.unmount(true); const bc=$('#bc',root), bt=$('#bt',root), bn=$('#bn',root); $('#bs',root).classList.add('hidden');
+      let t=0;
+      for(let c=0;c<4;c++) phases.forEach(([lbl,sc],i)=>{
+        timers.push(setTimeout(()=>{ bt.textContent=lbl; bc.style.transform=`scale(${sc})`;
+          for(let s=4;s>=1;s--) timers.push(setTimeout(()=>bn.textContent=s,(4-s)*1000)); },t)); t+=4000; });
+      timers.push(setTimeout(()=>{ bt.textContent='Selesai 🌿'; bc.style.transform='scale(.8)'; bn.textContent='Bagus! Rasa lebih tenang?'; const b=$('#bs',root); b.textContent='Ulang'; b.classList.remove('hidden'); },t));
+    },
+    unmount(keep){ timers.forEach(clearTimeout); timers=[]; }
+  };
+})();
+
+/* ---------- 1. Irama Tepuk Tangan ---------- */
+const ClapGame = (() => {
+  let root, mic=null, raf=0, run=0, listening=false, target=0, count=0, last=0;
+  const synthClap = () => { const ctx=mic.ctx, n=ctx.sampleRate*.1, buf=ctx.createBuffer(1,n,ctx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=Math.random()*2-1; const s=ctx.createBufferSource(); s.buffer=buf;
+    const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1000; const g=ctx.createGain();
+    g.gain.setValueAtTime(1,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.01,ctx.currentTime+.1);
+    s.connect(f).connect(g).connect(ctx.destination); s.start(); };
+  function loop(){ if(mic && listening){ if(mic.level()>40 && Date.now()-last>350){ last=Date.now(); hit(); } } raf=requestAnimationFrame(loop); }
+  function hit(){ count++; $('#cc',root).textContent=count; const v=$('#cv',root); v.classList.add('clap-detected'); setTimeout(()=>v.classList.remove('clap-detected'),150); }
+  async function play(level){
+    const my=++run; count=0; listening=false; $('#cc',root).textContent=0;
+    $('#clv',root).classList.add('hidden'); $('#cact',root).classList.remove('hidden'); $('#cres',root).classList.add('hidden'); $('#cbtn',root).classList.add('hidden');
+    target = level==='easy'? 3+Math.floor(Math.random()*3) : level==='medium'? 5+Math.floor(Math.random()*4) : 8+Math.floor(Math.random()*5);
+    const st=$('#cst',root), pc=$('#cpc',root), pl=$('#cpl',root);
+    st.textContent='🔊 Dengar...'; pc.style.opacity=1; pl.style.opacity=.3;
+    await sleep(1000); if(my!==run) return;
+    for(let i=0;i<target;i++){ synthClap(); pc.style.transform='scale(1.2)'; setTimeout(()=>pc.style.transform='scale(1)',150); await sleep(600); if(my!==run) return; }
+    await sleep(400); if(my!==run) return;
+    st.textContent='👏 Giliran Anda!'; pc.style.opacity=.3; pl.style.opacity=1; $('#cbtn',root).classList.remove('hidden'); listening=true;
+  }
+  function submit(){ listening=false; $('#cbtn',root).classList.add('hidden'); const r=$('#cres',root); r.classList.remove('hidden');
+    if(count===target){ r.innerHTML='<span class="text-green-600 block mb-2"><i class="fas fa-check-circle text-4xl"></i></span>Tepat sekali! Fokus dan ingatan anda hebat.'; r.style.borderColor='#4ade80'; }
+    else { r.innerHTML=`<span class="text-red-500 block mb-2"><i class="fas fa-times-circle text-4xl"></i></span>Anda menepuk <b>${count}</b> kali. Komputer menepuk <b>${target}</b> kali.`; r.style.borderColor='#f87171'; }
+    $('#cact',root).classList.add('hidden'); $('#clv',root).classList.remove('hidden'); }
+  return {
+    mount(el){ root=el; el.innerHTML=`
+      <h2 class="text-4xl font-extrabold text-pink-600 mb-2">Irama Tepuk Tangan 👏</h2>
+      <p class="text-gray-600 mb-6">Dengar komputer menepuk, kemudian tepuk kembali bilangan yang sama.</p>
+      <div id="cinit" class="mb-8"><button id="cgo" class="btn-bounce bg-pink-500 text-white font-bold py-3 px-8 rounded-full shadow-lg text-xl"><i class="fas fa-microphone mr-2"></i> Aktifkan Mikrofon</button>
+      <p class="text-sm text-red-500 mt-3 font-bold">*Benarkan akses mikrofon pada pelayar.</p></div>
+      <div id="clv" class="hidden mb-8"><p class="text-xl font-bold mb-4">Pilih tahap:</p><div class="flex justify-center gap-3 flex-wrap">
+        <button data-l="easy" class="btn-bounce bg-green-100 text-green-700 border-2 border-green-400 font-bold py-2 px-6 rounded-full">Mudah</button>
+        <button data-l="medium" class="btn-bounce bg-yellow-100 text-yellow-700 border-2 border-yellow-400 font-bold py-2 px-6 rounded-full">Sederhana</button>
+        <button data-l="hard" class="btn-bounce bg-red-100 text-red-700 border-2 border-red-400 font-bold py-2 px-6 rounded-full">Sukar</button></div></div>
+      <div id="cact" class="hidden max-w-lg mx-auto bg-white/90 p-8 rounded-3xl border-4 border-pink-200 shadow-xl">
+        <div id="cst" class="text-3xl font-extrabold text-pink-600 mb-6 h-10"></div>
+        <div class="flex justify-around items-center mb-8">
+          <div id="cpc" class="transition-all"><div class="text-sm font-bold text-blue-500 uppercase mb-2">Komputer</div><div class="text-6xl"><i class="fas fa-desktop text-blue-400"></i></div></div>
+          <div id="cpl" class="transition-all"><div class="text-sm font-bold text-green-500 uppercase mb-2">Tepukan Anda</div>
+            <div id="cv" class="clap-indicator text-pink-400"><i class="fas fa-hands-clapping"></i><div id="cc" class="absolute -top-2 -right-2 bg-green-500 text-white rounded-full w-9 h-9 flex items-center justify-center font-bold text-lg border-2 border-white">0</div></div></div>
+        </div>
+        <div id="cbtn" class="hidden flex gap-3 justify-center"><button id="crst" class="bg-gray-200 font-bold py-3 px-6 rounded-full">Reset</button><button id="csub" class="bg-green-500 text-white font-bold py-3 px-8 rounded-full shadow-md">Semak!</button></div>
+      </div>
+      <div id="cres" class="hidden mt-6 text-2xl font-bold bg-white p-6 rounded-2xl shadow-md border-2 max-w-md mx-auto"></div>`;
+      $('#cgo',el).onclick=async()=>{ try{ mic=await openMic(512); $('#cinit',el).classList.add('hidden'); $('#clv',el).classList.remove('hidden'); loop(); }catch(e){ alert('Gagal mengakses mikrofon. Sila tekan "Allow/Benarkan".'); } };
+      $$('[data-l]',el).forEach(b=>b.onclick=()=>play(b.dataset.l));
+      $('#crst',el).onclick=()=>{ count=0; $('#cc',el).textContent=0; };
+      $('#csub',el).onclick=submit;
+    },
+    unmount(){ run++; listening=false; cancelAnimationFrame(raf); if(mic){ mic.stop(); mic=null; } }
+  };
+})();
+
+/* ---------- 2. Ketua Gerak Isyarat (dua tangan) ---------- */
+const GestureGame = (() => {
+  let root, tracker=null, ctx, cv, active=false, timer=0, tleft=100, score=0, lives=3, round=0, tL='', tR='', to=[];
+  const T=[{i:'🖐️'},{i:'✊'},{i:'✌️'},{i:'🤟'},{i:'👈'},{i:'👉'}];
+  const rnd=()=>T[Math.floor(Math.random()*T.length)].i;
+  function pose(l){ const up=(a,b)=>l[a].y<l[b].y-.02; const iU=up(8,6),mU=up(12,10),rU=up(16,14),pU=up(20,18);
+    const dx=l[8].x-l[5].x, dy=l[8].y-l[5].y;
+    if(iU&&mU&&rU&&pU) return '🖐️'; if(iU&&mU&&!rU&&!pU) return '✌️'; if(iU&&!mU&&!rU&&pU) return '🤟';
+    if(!mU&&!rU&&!pU){ if(dx>.06&&Math.abs(dx)>Math.abs(dy)) return '👈'; if(dx<-.06&&Math.abs(dx)>Math.abs(dy)) return '👉'; if(!iU) return '✊'; }
+    return null; }
+  function lifeUI(){ $('#glv',root).textContent='❤️'.repeat(lives)||'💀'; }
+  function next(){ round++; active=true; let a=rnd(), b=a, lbl;
+    if(round<=3) lbl=`Pusingan ${round}: Isyarat SAMA`;
+    else if(round<=6){ do{b=rnd()}while(b===a); lbl=`Pusingan ${round}: Isyarat BERBEZA`; }
+    else { b=rnd(); lbl=`Pusingan ${round}: Rawak Laju!`; }
+    tL=a; tR=b; $('#grt',root).textContent=lbl;
+    $('#gtd',root).innerHTML=`<div class="flex gap-4 items-center justify-center pop-in"><div class="border-4 border-blue-400 rounded-xl p-4 bg-blue-50 text-5xl">${a}</div><div class="text-3xl text-gray-400 font-bold">+</div><div class="border-4 border-purple-400 rounded-xl p-4 bg-purple-50 text-5xl">${b}</div></div>`;
+    tleft=100; clearInterval(timer);
+    const speed = round<=5?100: round<=10?70: round<=15?50: round<=20?30:20;
+    timer=setInterval(()=>{ tleft--; const bar=$('#gtb',root); bar.style.width=tleft+'%'; bar.style.background=tleft>50?'#4ade80':tleft>20?'#facc15':'#ef4444';
+      if(tleft<=0){ clearInterval(timer); active=false; lives--; lifeUI();
+        if(lives<=0) end(); else { $('#gtd',root).innerHTML='<span class="text-red-500 text-2xl font-bold">Terlalu lambat! −1 nyawa</span>'; to.push(setTimeout(next,1500)); } } }, speed); }
+  function end(){ active=false; clearInterval(timer);
+    $('#gtd',root).innerHTML=`<div class="text-red-500 text-2xl font-bold mb-3">Permainan Tamat! Skor: ${score}</div><button id="gagain" class="bg-blue-500 text-white font-bold py-2 px-6 rounded-full">Main Semula</button>`;
+    $('#gagain',root).onclick=reset; }
+  function reset(){ score=0; lives=3; round=0; $('#gsc',root).textContent=0; lifeUI(); $('#grt',root).textContent='Bersedia...'; $('#gtd',root).innerHTML='<div class="text-2xl text-gray-400 font-bold">Sedia...</div>'; to.push(setTimeout(next,2000)); }
+  function onRes(r){ ctx.clearRect(0,0,cv.width,cv.height);
+    const L=r.multiHandLandmarks||[];
+    for(const lm of L){ drawConnectors(ctx,lm,HAND_CONNECTIONS,{color:'#fff',lineWidth:3}); drawLandmarks(ctx,lm,{color:'#3b82f6',lineWidth:1,radius:4}); }
+    if(active && L.length===2){ const p1=pose(L[0]), p2=pose(L[1]);
+      if(p1&&p2 && ((p1===tL&&p2===tR)||(p1===tR&&p2===tL))){ active=false; clearInterval(timer); score+=10; $('#gsc',root).textContent=score;
+        $('#gtd',root).innerHTML='<span class="text-green-500 text-3xl font-bold"><i class="fas fa-check-circle"></i> Tepat!</span>'; to.push(setTimeout(next,800)); } } }
+  return {
+    mount(el){ root=el; el.innerHTML=`
+      <h2 class="text-4xl font-extrabold text-blue-600 mb-2">Ketua Gerak Isyarat 🙌</h2>
+      <p class="text-gray-600 mb-6">Tiru isyarat di skrin menggunakan <b>kedua-dua belah tangan</b> di hadapan kamera.</p>
+      <div id="gpre" class="mb-8"><button id="ggo" class="btn-bounce bg-blue-500 text-white font-bold py-3 px-8 rounded-full shadow-lg text-xl"><i class="fas fa-video mr-2"></i> Aktifkan Kamera & AI</button>
+        <p id="gload" class="text-blue-600 mt-3 font-bold hidden"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat turun model AI...</p></div>
+      <div id="gact" class="hidden max-w-2xl mx-auto bg-white/90 p-6 rounded-3xl border-4 border-blue-200 shadow-xl">
+        <div class="flex justify-between items-center mb-6"><div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Skor: <span id="gsc" class="text-blue-600 text-3xl font-extrabold">0</span></div>
+        <div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Nyawa: <span id="glv" class="text-3xl">❤️❤️❤️</span></div></div>
+        <p class="text-sm font-bold text-gray-500 uppercase tracking-widest mb-2" id="grt"></p>
+        <div class="bg-white p-4 rounded-2xl shadow-inner border-2 border-gray-100 mb-4 min-h-[110px] flex items-center justify-center" id="gtd"></div>
+        <div class="timer-bar-container"><div id="gtb" class="timer-bar"></div></div>
+        <div class="camera-box shadow-lg"><video id="gvid" autoplay playsinline muted></video><canvas id="gcv"></canvas></div>
+      </div>`;
+      $('#ggo',el).onclick=async()=>{ $('#ggo',el).classList.add('hidden'); $('#gload',el).classList.remove('hidden');
+        try{ const v=$('#gvid',el); cv=$('#gcv',el); ctx=cv.getContext('2d'); cv.width=400; cv.height=300;
+          tracker=await startHands(v,{maxHands:2,onResults:onRes,width:400,height:300,conf:.5});
+          $('#gpre',el).classList.add('hidden'); $('#gact',el).classList.remove('hidden'); reset();
+        }catch(e){ alert('Gagal mengakses kamera. Sila benarkan akses kamera.'); $('#ggo',el).classList.remove('hidden'); $('#gload',el).classList.add('hidden'); } };
+    },
+    unmount(){ active=false; clearInterval(timer); to.forEach(clearTimeout); to=[]; if(tracker){ tracker.stop(); tracker=null; } }
+  };
+})();
+
+/* ---------- 3. Gema Kebebasan ---------- */
+const ScreamGame = (() => {
+  let root, mic=null, ctx=null, peak=0, sessions=0, iv=0, raf=0, screaming=false, cd=0;
+  const page = id => { $$('.sp',root).forEach(p=>p.classList.add('hidden')); $('#'+id,root).classList.remove('hidden'); };
+  const actx = () => { if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); return ctx; };
+  const treet = () => beep(actx(),{freq:1200,type:'square',vol:.04});
+  const card = (inner, extra='') => `<div class="bg-white/90 p-6 rounded-3xl shadow-lg border-2 border-teal-200 ${extra}">${inner}</div>`;
+  const btn = (id, txt, cls='bg-teal-500 hover:bg-teal-600 text-white') => `<button id="${id}" class="${cls} font-bold py-3 px-8 rounded-full w-full btn-bounce mt-2">${txt}</button>`;
+  async function countdown(){
+    page('sCount'); let c=3; const d=$('#sCD',root); d.textContent=c; beep(actx());
+    try{ if(!mic){ mic=await openMic(256); } }catch(e){ alert('Mikrofon diperlukan untuk mengukur lontaran suara.'); page('sReady'); return; }
+    clearInterval(cd);
+    cd=setInterval(()=>{ c--; if(c>0){ d.textContent=c; beep(actx()); } else if(c===0){ d.textContent='JERIT!'; beep(actx(),{freq:1200,dur:.8,vol:.2}); } else { clearInterval(cd); session(); } },1000);
+  }
+  function session(){ page('sScream'); let t=10; screaming=true;
+    iv=setInterval(()=>{ t-=.1; $('#sTime',root).textContent=Math.max(0,t).toFixed(1)+'s'; if(t<=0){ clearInterval(iv); screaming=false; cancelAnimationFrame(raf); $('#sInfo',root).textContent=`Jumlah sesi: ${++sessions}`; page('sFeed'); } },100);
+    (function vis(){ if(!screaming) return; const vol=mic.level(); const p=Math.min(99.8,100*(1-Math.exp(-.027*vol)));
+      $('#sBar',root).style.height=p+'%'; if(p>peak){ peak=p; $('#sPeak',root).style.bottom=p+'%'; $('#sPeakV',root).textContent=p.toFixed(1)+'%'; } raf=requestAnimationFrame(vis); })();
+  }
+  return {
+    mount(el){ root=el; peak=0; sessions=0; el.innerHTML=`
+      <h2 class="text-4xl font-extrabold text-teal-600 mb-2">Gema Kebebasan 🗣️</h2>
+      <p class="text-gray-600 mb-6">Lepaskan tekanan yang terbuku melalui lontaran suara.</p>
+      <div class="max-w-md mx-auto text-left">
+      <div id="sPriv" class="sp">${card(`<h3 class="text-xl font-bold text-teal-600 mb-3 text-center">🛡️ Jaminan Privasi</h3><ul class="list-disc list-inside text-gray-600 mb-4 space-y-1"><li>Hanya kekuatan bunyi diukur, secara masa nyata.</li><li>Tiada suara dirakam atau disimpan.</li><li>Tiada luahan dihantar ke mana-mana pelayan.</li></ul>
+        <p class="text-xs text-gray-500 mb-2">Tip: cari ruang tertutup supaya rakan sekerja tidak terkejut 😊</p>${btn('s1','Saya Setuju')}`)}</div>
+      <div id="sIntro" class="sp hidden">${card(`<h3 class="text-xl font-bold text-teal-600 mb-3 text-center">Mengapa menjerit?</h3><p class="text-sm text-gray-700 mb-3">Bukti klinikal untuk terapi jeritan masih terhad, tetapi aktiviti meluahkan emosi seperti berteriak, menyanyi atau mendengar muzik boleh membantu melepaskan ketegangan.</p>
+        <p class="text-sm italic bg-teal-50 border-l-4 border-teal-500 p-2 rounded-r-lg mb-2">Ini alat bantuan sementara dan <b>mungkin tidak menyelesaikan masalah anda</b>. Jika beban berterusan, cuba "Are You OK? Jom Mulakan Saringan".</p>${btn('s2','Faham & Teruskan')}`)}</div>
+      <div id="sInput" class="sp hidden">${card(`<p class="font-bold mb-2">Luahkan beban anda di sini (tidak disimpan):</p><textarea id="sTxt" class="inp h-28 mb-2" placeholder="Tulis luahan, atau tulis 'rahsia'..."></textarea>${btn('s3','Sahkan Luahan')}`)}</div>
+      <div id="sReady" class="sp hidden">${card(`<p class="text-xl font-bold mb-2 text-center">Tarik nafas panjang...</p><p class="text-gray-600 mb-4 text-center">Setiap sesi 10 saat. Tekan bila sudah sedia.</p>${btn('s4','MULAKAN SEKARANG')}`)}</div>
+      <div id="sCount" class="sp hidden">${card(`<p class="text-2xl font-bold text-gray-600 mb-4 text-center">Bersedia...</p><h1 id="sCD" class="text-8xl font-extrabold text-teal-500 text-center animate-pulse">3</h1>`)}</div>
+      <div id="sScream" class="sp hidden">${card(`<div id="sTime" class="text-5xl font-extrabold text-teal-500 text-center">10.0s</div>
+        <div class="scream-meter"><div id="sPeak" class="scream-peak"><span id="sPeakV">0%</span></div><div id="sBar" class="scream-bar"></div></div>
+        <p class="text-2xl font-bold text-red-500 text-center animate-bounce">LEPASKAN SEGALANYA!</p>`)}</div>
+      <div id="sFeed" class="sp hidden">${card(`<h2 class="text-3xl font-extrabold text-center mb-1">Sesi Selesai</h2><p class="text-center text-gray-600">Bagaimana perasaan anda?</p><p id="sInfo" class="text-center text-sm text-gray-500 font-bold mb-4"></p>
+        ${btn('s5','Saya Berasa Lega 😊')}${btn('s6','Masih Tidak Selesa (Ulang)','bg-gray-400 hover:bg-gray-500 text-white')}`)}</div>
+      <div id="sFinal" class="sp hidden">${card(`<h2 class="text-3xl font-extrabold text-teal-600 text-center mb-2">TAHNIAH!</h2><p class="text-lg text-center font-bold">Pencapaian terbaik: <span id="sFP" class="text-teal-600 text-2xl"></span>%</p>`)}</div>
+      </div>`;
+      $('#s1',el).onclick=()=>{treet();page('sIntro')}; $('#s2',el).onclick=()=>{treet();page('sInput')};
+      $('#s3',el).onclick=()=>{ if(!$('#sTxt',el).value.trim()){ beep(actx()); return alert('Sila tulis luahan anda (atau "rahsia").'); } treet(); $('#sTxt',el).value=''; page('sReady'); };
+      $('#s4',el).onclick=()=>{treet();countdown()}; $('#s6',el).onclick=()=>{treet();countdown()};
+      $('#s5',el).onclick=()=>{ treet(); $('#sFP',el).textContent=peak.toFixed(1); page('sFinal'); };
+    },
+    unmount(){ screaming=false; clearInterval(iv); clearInterval(cd); cancelAnimationFrame(raf); if(mic){ mic.stop(); mic=null; } if(ctx&&ctx.state!=='closed'){ ctx.close(); } ctx=null; }
+  };
+})();
+
+/* ---------- 4. Kucing Penangkap Buah ---------- */
+const KucingGame = (() => {
+  let root, cv, c, mode='touch', tracker=null, req=0, playing=false, score=0, lives=3, items=[], frame=0;
+  const cat={x:170,y:395,w:60,h:60,tx:170};
+  function lifeUI(){ $('#klv',root).textContent='❤️'.repeat(lives)||'💀'; }
+  function spawn(){ const bomb=Math.random()<.2+score*.005; items.push({x:Math.random()*(cv.width-30),y:-30,s:3+Math.random()*2+score*.1,e:bomb?'💣':['🍎','🍌','🍇'][Math.floor(Math.random()*3)],bomb}); }
+  function loop(){ if(!playing) return; c.clearRect(0,0,cv.width,cv.height);
+    cat.tx=Math.max(0,Math.min(cv.width-cat.w,cat.tx)); cat.x+=(cat.tx-cat.x)*(mode==='ai'?.2:.4);
+    c.textAlign='left'; c.textBaseline='top'; c.font='50px Arial'; c.fillText('🧺',cat.x,cat.y); c.font='30px Arial'; c.fillText('🐱',cat.x+10,cat.y-15);
+    frame++; if(frame%Math.max(20,60-Math.floor(score/5))===0) spawn();
+    for(let i=items.length-1;i>=0;i--){ const it=items[i]; it.y+=it.s; c.font='30px Arial'; c.fillText(it.e,it.x,it.y);
+      if(it.x<cat.x+cat.w && it.x+30>cat.x && it.y<cat.y+cat.h && it.y+30>cat.y){
+        if(it.bomb){ lives--; lifeUI(); c.fillStyle='rgba(255,0,0,.4)'; c.fillRect(0,0,cv.width,cv.height); } else { score+=5; $('#ksc',root).textContent=score; }
+        items.splice(i,1); continue; }
+      if(it.y>cv.height) items.splice(i,1); }
+    if(lives<=0){ playing=false; $('#kact',root).classList.add('hidden'); $('#kres',root).classList.remove('hidden'); $('#kfs',root).textContent=score; }
+    else req=requestAnimationFrame(loop); }
+  function reset(){ score=0; lives=3; items=[]; frame=0; cat.x=cat.tx=cv.width/2-cat.w/2; $('#ksc',root).textContent=0; lifeUI();
+    $('#kact',root).classList.remove('hidden'); $('#kres',root).classList.add('hidden'); playing=true; cancelAnimationFrame(req); loop(); }
+  function pointer(x){ const r=cv.getBoundingClientRect(); cat.tx=(x-r.left)*(cv.width/r.width)-cat.w/2; }
+  async function start(m){ mode=m; $('#kmode',root).classList.add('hidden');
+    if(m==='ai'){ $('#kload',root).classList.remove('hidden'); $('#kmode',root).classList.remove('hidden');
+      try{ tracker=await startHands($('#kvid',root),{maxHands:1,width:160,height:120,onResults:r=>{ const L=r.multiHandLandmarks; if(playing&&L&&L.length){ cat.tx=(1-L[0][8].x)*cv.width-cat.w/2; } }}); $('#kmini',root).classList.remove('hidden'); }
+      catch(e){ alert('Kamera gagal diakses. Tukar ke mod sentuh.'); mode='touch'; }
+      $('#kload',root).classList.add('hidden'); $('#kmode',root).classList.add('hidden'); }
+    reset(); }
+  return {
+    mount(el){ root=el; el.innerHTML=`
+      <h2 class="text-4xl font-extrabold text-green-600 mb-2">Kucing Penangkap Buah 🐱🍎</h2>
+      <p class="text-gray-600 mb-6">Tangkap buah yang jatuh. Elakkan bom!</p>
+      <div id="kmode" class="mb-8"><p class="text-xl font-bold mb-4">Pilih cara kawalan:</p><div class="flex flex-col md:flex-row justify-center gap-4">
+        <button data-m="touch" class="btn-bounce bg-white border-4 border-blue-400 text-blue-600 p-6 rounded-2xl shadow-lg flex-1 max-w-xs mx-auto"><div class="text-4xl mb-2">👆</div><b>Sentuh / Tetikus</b><p class="text-xs text-gray-500">Leret kiri dan kanan.</p></button>
+        <button data-m="ai" class="btn-bounce bg-white border-4 border-green-400 text-green-600 p-6 rounded-2xl shadow-lg flex-1 max-w-xs mx-auto"><div class="text-4xl mb-2">🖐️</div><b>Kamera AI</b><p class="text-xs text-gray-500">Gerakkan jari telunjuk.</p></button></div>
+        <p id="kload" class="text-green-600 mt-4 font-bold hidden"><i class="fas fa-spinner fa-spin mr-2"></i>Memuatkan AI...</p></div>
+      <div id="kact" class="hidden"><div class="flex justify-center gap-4 mb-4"><div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Skor: <span id="ksc" class="text-green-600 text-3xl font-extrabold">0</span></div><div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Nyawa: <span id="klv" class="text-3xl"></span></div></div>
+        <div class="custom-game-container shadow-2xl" style="background:linear-gradient(#87CEEB,#E0F6FF);border:4px solid #10b981">
+          <div id="kmini" class="mini-cam-preview hidden"><video id="kvid" autoplay playsinline muted></video></div><canvas id="kcv" class="game-canvas" width="400" height="450"></canvas></div></div>
+      <div id="kres" class="hidden mt-6 bg-white p-8 rounded-3xl shadow-xl border-4 border-green-200 max-w-md mx-auto"><h3 class="text-3xl font-bold text-red-500 mb-2">Permainan Tamat!</h3><p class="text-gray-600 mb-2">Skor anda:</p><div id="kfs" class="text-6xl font-extrabold text-green-500 mb-6">0</div>
+        <button id="kagain" class="bg-green-500 text-white font-bold py-3 px-6 rounded-full btn-bounce">Main Semula</button></div>`;
+      cv=$('#kcv',el); c=cv.getContext('2d');
+      cv.addEventListener('mousemove',e=>{ if(playing&&mode==='touch') pointer(e.clientX); });
+      cv.addEventListener('touchmove',e=>{ if(playing&&mode==='touch'){ e.preventDefault(); pointer(e.touches[0].clientX); } },{passive:false});
+      $$('[data-m]',el).forEach(b=>b.onclick=()=>start(b.dataset.m)); $('#kagain',el).onclick=reset;
+    },
+    unmount(){ playing=false; cancelAnimationFrame(req); if(tracker){ tracker.stop(); tracker=null; } }
+  };
+})();
+
+/* ---------- 5. Susun Cawan ---------- */
+const CawanGame = (() => {
+  let root, cv, c, mode='touch', tracker=null, req=0, playing=false, phase='idle', cups=[], shuf=0, maxShuf=5, speed=.08, score=0, lives=3, to=[];
+  let cur={x:200,y:225}, hov=-1, prog=0;
+  const status=(t,col='text-yellow-300')=>{ const s=$('#cst2',root); s.textContent=t; s.className='mb-2 text-lg font-bold h-8 '+col; };
+  function lifeUI(){ $('#clv2',root).textContent='❤️'.repeat(lives)||'💀'; }
+  function round(){ playing=true; phase='reveal'; status('Perhatikan bola!','text-indigo-700');
+    cups=[]; const gap=120, sx=(cv.width-gap*2)/2, ball=Math.floor(Math.random()*3);
+    for(let i=0;i<3;i++) cups.push({x:sx+i*gap,y:150,tx:sx+i*gap,ty:250,ball:i===ball});
+    cancelAnimationFrame(req); loop();
+    to.push(setTimeout(()=>{ phase='hiding'; to.push(setTimeout(()=>{ phase='shuffling'; shuf=0; status('Fokus...','text-indigo-700'); },1000)); },2000)); }
+  function doShuffle(){ if(shuf>=maxShuf){ phase='guess'; status('Di mana bola?','text-indigo-700'); return; }
+    let a=Math.floor(Math.random()*3), b; do{b=Math.floor(Math.random()*3)}while(a===b); [cups[a].tx,cups[b].tx]=[cups[b].tx,cups[a].tx]; shuf++; }
+  function pick(x,y){ if(phase!=='guess') return; const cup=cups.find(k=>Math.abs(x-k.x)<40&&Math.abs(y-k.y)<50); if(!cup) return;
+    phase='result'; cups.forEach(k=>k.ty=150);
+    if(cup.ball){ status('Tahniah! Tepat!','text-green-600'); score+=10; $('#csc2',root).textContent=score; if(score%30===0&&maxShuf<12){ maxShuf+=2; speed+=.02; } to.push(setTimeout(round,2000)); }
+    else { status('Salah!','text-red-500'); lives--; lifeUI(); to.push(setTimeout(()=>{ if(lives<=0) end(); else round(); },2000)); } }
+  function end(){ playing=false; $('#cact2',root).classList.add('hidden'); $('#cres2',root).classList.remove('hidden'); $('#cfs2',root).textContent=score; }
+  function loop(){ if(!playing) return; c.clearRect(0,0,cv.width,cv.height); let all=true;
+    c.fillStyle='rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(200,300,150,40,0,0,2*Math.PI); c.fill();
+    c.textAlign='center'; c.textBaseline='middle';
+    cups.forEach((k,i)=>{ k.x+=(k.tx-k.x)*speed; k.y+=(k.ty-k.y)*speed; if(Math.abs(k.x-k.tx)>2||Math.abs(k.y-k.ty)>2) all=false;
+      if((phase==='reveal'||phase==='result')&&k.ball){ c.font='40px Arial'; c.fillText('🔴',k.tx,280); }
+      c.font='60px Arial'; c.fillText('🥤',k.x,k.y);
+      if(mode==='ai'&&phase==='guess'&&hov===i){ c.fillStyle='rgba(255,255,255,.4)'; c.fillRect(k.x-30,k.y-45,60,5); c.fillStyle='#10b981'; c.fillRect(k.x-30,k.y-45,prog/100*60,5); } });
+    if(phase==='shuffling'&&all) doShuffle();
+    if(mode==='ai'){ c.beginPath(); c.arc(cur.x,cur.y,10,0,2*Math.PI); c.fillStyle='rgba(252,211,77,.85)'; c.fill(); c.lineWidth=2; c.strokeStyle='#fff'; c.stroke();
+      if(phase==='guess'){ const h=cups.findIndex(k=>Math.abs(cur.x-k.x)<40&&Math.abs(cur.y-k.y)<50);
+        if(h!==-1){ if(hov===h){ prog+=2; if(prog>=100){ const k=cups[h]; prog=0; hov=-1; pick(k.x,k.y); } } else { hov=h; prog=0; } } else { hov=-1; prog=0; } } }
+    req=requestAnimationFrame(loop); }
+  function reset(){ score=0; lives=3; maxShuf=5; speed=.08; $('#csc2',root).textContent=0; lifeUI(); $('#cres2',root).classList.add('hidden'); $('#cact2',root).classList.remove('hidden'); round(); }
+  async function start(m){ mode=m; $('#cmode',root).classList.add('hidden');
+    if(m==='ai'){ $('#cmode',root).classList.remove('hidden'); $('#cload',root).classList.remove('hidden');
+      try{ tracker=await startHands($('#cvid',root),{maxHands:1,width:160,height:120,onResults:r=>{ const L=r.multiHandLandmarks; if(L&&L.length){ cur.x=(1-L[0][8].x)*cv.width; cur.y=L[0][8].y*cv.height; } }}); $('#cmini',root).classList.remove('hidden'); }
+      catch(e){ alert('Kamera gagal diakses. Tukar ke mod sentuh.'); mode='touch'; }
+      $('#cload',root).classList.add('hidden'); $('#cmode',root).classList.add('hidden'); }
+    $('#cact2',root).classList.remove('hidden'); reset(); }
+  function tap(e){ if(mode!=='touch') return; const r=cv.getBoundingClientRect(); pick((e.clientX-r.left)*(cv.width/r.width),(e.clientY-r.top)*(cv.height/r.height)); }
+  return {
+    mount(el){ root=el; el.innerHTML=`
+      <h2 class="text-4xl font-extrabold text-yellow-500 mb-2">Susun Cawan 🥤</h2>
+      <p class="text-gray-600 mb-6">Uji penjejakan visual. Cari di mana bola disembunyikan!</p>
+      <div id="cmode" class="mb-8"><p class="text-xl font-bold mb-4">Pilih cara kawalan:</p><div class="flex flex-col md:flex-row justify-center gap-4">
+        <button data-m="touch" class="btn-bounce bg-white border-4 border-blue-400 text-blue-600 p-6 rounded-2xl shadow-lg flex-1 max-w-xs mx-auto"><div class="text-4xl mb-2">👆</div><b>Sentuh / Klik</b><p class="text-xs text-gray-500">Sentuh cawan pilihan.</p></button>
+        <button data-m="ai" class="btn-bounce bg-white border-4 border-green-400 text-green-600 p-6 rounded-2xl shadow-lg flex-1 max-w-xs mx-auto"><div class="text-4xl mb-2">🖐️</div><b>Kamera AI</b><p class="text-xs text-gray-500">Hala & tahan jari telunjuk pada cawan.</p></button></div>
+        <p id="cload" class="text-yellow-600 mt-4 font-bold hidden"><i class="fas fa-spinner fa-spin mr-2"></i>Memuatkan AI...</p></div>
+      <div id="cact2" class="hidden"><div class="flex justify-center gap-4 mb-3"><div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Skor: <span id="csc2" class="text-yellow-600 text-3xl font-extrabold">0</span></div><div class="font-bold text-xl bg-gray-100 px-4 py-2 rounded-xl">Nyawa: <span id="clv2" class="text-3xl"></span></div></div>
+        <div id="cst2" class="mb-2 text-lg font-bold h-8">Sedia...</div>
+        <div class="custom-game-container shadow-2xl" style="background:linear-gradient(#4f46e5,#818cf8);border:4px solid #fcd34d">
+          <div id="cmini" class="mini-cam-preview hidden"><video id="cvid" autoplay playsinline muted></video></div><canvas id="ccv" class="game-canvas" width="400" height="450"></canvas></div></div>
+      <div id="cres2" class="hidden mt-6 bg-white p-8 rounded-3xl shadow-xl border-4 border-yellow-300 max-w-md mx-auto"><h3 class="text-3xl font-bold text-red-500 mb-2">Permainan Tamat!</h3><p class="text-gray-600 mb-2">Markah ketajaman mata:</p><div id="cfs2" class="text-6xl font-extrabold text-yellow-500 mb-6">0</div>
+        <button id="cagain" class="bg-yellow-500 text-white font-bold py-3 px-6 rounded-full btn-bounce">Main Semula</button></div>`;
+      cv=$('#ccv',el); c=cv.getContext('2d');
+      cv.addEventListener('mousedown',tap); cv.addEventListener('touchstart',e=>{ e.preventDefault(); tap(e.touches[0]); },{passive:false});
+      $$('[data-m]',el).forEach(b=>b.onclick=()=>start(b.dataset.m)); $('#cagain',el).onclick=reset;
+    },
+    unmount(){ playing=false; cancelAnimationFrame(req); to.forEach(clearTimeout); to=[]; if(tracker){ tracker.stop(); tracker=null; } }
+  };
+})();
+
+/* ---------- 6. Padan Minda (match-3) ---------- */
+const PadanMinda = (() => {
+  const N=7, MATCHES_PER_LEVEL=5;
+  const TILES=['💚','😊','🌿','☀️','💧','🌙','🌸'];
+  const AFFIRM=['Saya sudah cukup baik, seadanya saya.','Satu langkah kecil hari ini tetap satu kemajuan.','Saya boleh berehat tanpa rasa bersalah.','Perasaan ini sementara. Saya akan melaluinya.','Saya layak dihargai, termasuk oleh diri sendiri.','Tarik nafas. Saya sedang melakukan yang terbaik.','Meminta bantuan adalah tanda kekuatan.','Saya bersyukur atas perkara kecil hari ini.','Kesilapan ialah guru, bukan hakim.','Saya memilih untuk bercakap lembut dengan diri sendiri.','Hari yang sukar tidak menjadikan saya lemah.','Kerja saya bermakna kepada orang lain.','Saya tidak perlu sempurna untuk berharga.','Tenang itu boleh dilatih, sedikit demi sedikit.','Saya mampu menghadapi hari ini, satu tugas pada satu masa.','Senyuman kecil boleh mengubah suasana.','Saya menjaga diri supaya dapat menjaga orang lain.','Setiap orang ada perjalanan sendiri, termasuk saya.','Rehat sekejap, kemudian teruskan dengan tenaga baharu.','Saya bangga dengan usaha saya, bukan hanya hasilnya.'];
+  let root, boardEl, S=48, board=[], els=new Map(), uid=0, busy=false, sel=null, level=1, made=0, score=0, totalStars=0, types=5, alive=false, affIdx=0, hintT=0;
+  const rnd=n=>Math.floor(Math.random()*n);
+  const newTile=()=>({id:++uid,t:rnd(types)});
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const thresholds=()=>[0, 170+level*10, 250+level*15];
+  function findMatches(b=board){ const hit=new Set(), runs=[];
+    for(let r=0;r<N;r++){ let c=0; while(c<N){ let e=c; while(e+1<N&&b[r][e+1]&&b[r][c]&&b[r][e+1].t===b[r][c].t) e++; if(e-c>=2){ runs.push(e-c+1); for(let k=c;k<=e;k++) hit.add(r*N+k); } c=e+1; } }
+    for(let c=0;c<N;c++){ let r=0; while(r<N){ let e=r; while(e+1<N&&b[e+1][c]&&b[r][c]&&b[e+1][c].t===b[r][c].t) e++; if(e-r>=2){ runs.push(e-r+1); for(let k=r;k<=e;k++) hit.add(k*N+c); } r=e+1; } }
+    return {hit,runs}; }
+  function swapCells(b,a,c){ const t=b[a[0]][a[1]]; b[a[0]][a[1]]=b[c[0]][c[1]]; b[c[0]][c[1]]=t; }
+  function findMove(){ for(let r=0;r<N;r++) for(let c=0;c<N;c++) for(const [dr,dc] of [[0,1],[1,0]]){ const r2=r+dr,c2=c+dc; if(r2>=N||c2>=N) continue;
+      swapCells(board,[r,c],[r2,c2]); const ok=findMatches().hit.size>0; swapCells(board,[r,c],[r2,c2]); if(ok) return [[r,c],[r2,c2]]; } return null; }
+  function fill(){ do{ board=Array.from({length:N},()=>Array.from({length:N},newTile)); } while(findMatches().hit.size||!findMove()); }
+  function layout(){ const w=Math.min(boardEl.parentElement.clientWidth,420); S=Math.floor(w/N); boardEl.style.width=boardEl.style.height=(S*N)+'px'; render(true); }
+  function place(el,r,c){ el.style.transform=`translate(${c*S}px,${r*S}px)`; }
+  function render(noAnim){ const seen=new Set();
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){ const t=board[r][c]; if(!t) continue; seen.add(t.id); let el=els.get(t.id);
+      if(!el){ el=document.createElement('div'); el.className='pm-tile'; el.innerHTML=`<span>${TILES[t.t]}</span>`; el.dataset.id=t.id;
+        Object.assign(el.style,{width:S+'px',height:S+'px',fontSize:(S*.62)+'px'}); boardEl.appendChild(el); els.set(t.id,el);
+        if(!noAnim){ el.style.transition='none'; place(el,(t.from??-1),c); el.getBoundingClientRect(); el.style.transition=''; } delete t.from; }
+      else Object.assign(el.style,{width:S+'px',height:S+'px',fontSize:(S*.62)+'px'});
+      el.classList.toggle('pm-sel',!!sel&&sel[0]===r&&sel[1]===c); place(el,r,c); }
+    for(const [id,el] of els) if(!seen.has(id)){ el.remove(); els.delete(id); } }
+  function hud(){ $('#pmLv',root).textContent=level; $('#pmMade',root).textContent=`${made}/${MATCHES_PER_LEVEL}`; $('#pmSc',root).textContent=score; $('#pmStar',root).textContent=totalStars;
+    const [,s2,s3]=thresholds(); $('#pmBar',root).style.width=Math.min(100,score/s3*100)+'%'; $('#pmT2',root).style.left=(s2/s3*100)+'%'; }
+  async function trySwap(a,b){ if(busy||!alive) return; if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])!==1) return;
+    busy=true; sel=null; clearHint(); swapCells(board,a,b); render(); await wait(200);
+    let m=findMatches(); if(!m.hit.size){ swapCells(board,a,b); render(); await wait(200); busy=false; return; }
+    made++; let combo=1;
+    while(m.hit.size && alive){
+      let gain=m.hit.size*10*combo; m.runs.forEach(n=>{ if(n===4) gain+=20; if(n>=5) gain+=50; }); score+=gain; floatText(`+${gain}${combo>1?' ×'+combo:''}`);
+      m.hit.forEach(k=>{ const t=board[Math.floor(k/N)][k%N]; const el=els.get(t.id); if(el) el.classList.add('pm-pop'); });
+      hud(); await wait(220);
+      m.hit.forEach(k=>{ board[Math.floor(k/N)][k%N]=null; });
+      for(let c=0;c<N;c++){ const col=[]; for(let r=N-1;r>=0;r--) if(board[r][c]) col.push(board[r][c]); let miss=N-col.length;
+        for(let r=N-1,i=0;r>=0;r--,i++){ if(i<col.length) board[r][c]=col[i]; else { const t=newTile(); t.from=-(miss--); board[r][c]=t; } } }
+      render(); await wait(260); combo++; m=findMatches(); }
+    hud();
+    if(made>=MATCHES_PER_LEVEL){ await wait(300); levelDone(); return; }
+    if(!findMove()){ floatText('Kocok semula 🔄'); await wait(400); fill(); els.forEach(e=>e.remove()); els.clear(); render(); }
+    busy=false; }
+  function floatText(t){ const f=document.createElement('div'); f.className='pm-float'; f.textContent=t; boardEl.appendChild(f); setTimeout(()=>f.remove(),900); }
+  function clearHint(){ clearTimeout(hintT); $$('.pm-hint',boardEl).forEach(e=>e.classList.remove('pm-hint')); }
+  function hint(){ if(busy) return; clearHint(); const mv=findMove(); if(!mv) return; mv.forEach(([r,c])=>els.get(board[r][c].id)?.classList.add('pm-hint')); hintT=setTimeout(clearHint,2500); }
+  function levelDone(){ const [,s2,s3]=thresholds(); const st=score>=s3?3:score>=s2?2:1; totalStars+=st;
+    const aff=AFFIRM[affIdx++%AFFIRM.length]; hud();
+    const ov=$('#pmOver',root); ov.innerHTML=`<div class="bg-white rounded-3xl p-6 mx-4 text-center shadow-2xl pop-in max-w-xs">
+      <div class="text-sm font-bold text-gray-500 uppercase">Tahap ${level} selesai</div>
+      <div class="text-5xl my-2">${[1,2,3].map(i=>`<span class="pm-star ${i<=st?'on':''}" style="animation-delay:${i*.2}s">⭐</span>`).join('')}</div>
+      <div class="text-2xl font-extrabold text-rose-600 mb-3">${score} markah</div>
+      <div class="bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-pink-200 rounded-2xl p-4 mb-4"><div class="text-2xl mb-1">💬</div><p class="font-bold text-purple-800 italic">"${aff}"</p></div>
+      <button id="pmNext" class="w-full bg-gradient-to-r from-rose-500 to-pink-500 text-white font-bold py-3 rounded-full">Tahap ${level+1} ➜</button></div>`;
+    ov.classList.remove('hidden');
+    $('#pmNext',root).onclick=()=>{ ov.classList.add('hidden'); level++; startLevel(); }; }
+  function startLevel(){ made=0; score=0; types= level<=2?5: level<=5?6:7; sel=null; busy=false; els.forEach(e=>e.remove()); els.clear(); fill(); hud(); render(true); }
+  function cellAt(e){ const r=boardEl.getBoundingClientRect(); const c=Math.floor((e.clientX-r.left)/S), rr=Math.floor((e.clientY-r.top)/S); return (c<0||rr<0||c>=N||rr>=N)?null:[rr,c]; }
+  return {
+    mount(el){ root=el; alive=true; level=1; totalStars=0; affIdx=rnd(AFFIRM.length);
+      el.innerHTML=`<style>
+        .pm-board{position:relative;margin:0 auto;border-radius:22px;background:linear-gradient(160deg,#fce7f3,#ede9fe);box-shadow:inset 0 0 0 4px #fff,0 10px 30px rgba(0,0,0,.12);touch-action:none;overflow:hidden;user-select:none}
+        .pm-tile{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;transition:transform .22s ease;cursor:pointer;border-radius:14px}
+        .pm-tile.pm-sel{background:rgba(255,255,255,.85);box-shadow:0 0 0 3px #ec4899 inset}
+        .pm-tile span{display:block;transition:transform .2s,opacity .2s}.pm-tile.pm-hint span{animation:pmWig .5s ease-in-out infinite}
+        .pm-tile.pm-pop span{opacity:0;transform:scale(1.6)}
+        @keyframes pmWig{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) scale(1.1)}75%{transform:rotate(14deg) scale(1.1)}}
+        .pm-float{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-weight:800;font-size:1.6rem;color:#db2777;text-shadow:0 2px 0 #fff;animation:pmUp .9s ease-out forwards;pointer-events:none;z-index:5}
+        @keyframes pmUp{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-50px}}
+        .pm-star{display:inline-block;filter:grayscale(1);opacity:.3}.pm-star.on{filter:none;opacity:1;animation:popIn .5s both}
+      </style>
+      <h2 class="text-3xl md:text-4xl font-extrabold text-rose-600 mb-1">Padan Minda 💚</h2>
+      <p class="text-gray-600 mb-4 text-sm">Tukar dua jiran untuk padankan 3 atau lebih. Setiap tahap tamat selepas <b>${MATCHES_PER_LEVEL} padanan</b>.</p>
+      <div class="max-w-[420px] mx-auto">
+        <div class="grid grid-cols-4 gap-2 mb-3 text-center">
+          <div class="bg-white rounded-2xl py-2 shadow-sm"><div class="text-[10px] font-bold text-gray-500 uppercase">Tahap</div><div id="pmLv" class="text-xl font-extrabold text-purple-700">1</div></div>
+          <div class="bg-white rounded-2xl py-2 shadow-sm"><div class="text-[10px] font-bold text-gray-500 uppercase">Padanan</div><div id="pmMade" class="text-xl font-extrabold text-rose-600">0/5</div></div>
+          <div class="bg-white rounded-2xl py-2 shadow-sm"><div class="text-[10px] font-bold text-gray-500 uppercase">Markah</div><div id="pmSc" class="text-xl font-extrabold text-blue-600">0</div></div>
+          <div class="bg-white rounded-2xl py-2 shadow-sm"><div class="text-[10px] font-bold text-gray-500 uppercase">Bintang</div><div class="text-xl font-extrabold text-yellow-500">⭐<span id="pmStar">0</span></div></div>
+        </div>
+        <div class="relative h-3 bg-white rounded-full mb-4 shadow-inner"><div id="pmBar" class="h-3 rounded-full bg-gradient-to-r from-pink-400 to-yellow-400 transition-all" style="width:0"></div>
+          <div id="pmT2" class="absolute -top-1 text-xs" style="transform:translateX(-50%)">⭐</div><div class="absolute -top-1 right-0 text-xs">⭐⭐⭐</div></div>
+        <div class="relative"><div id="pmBoard" class="pm-board"></div><div id="pmOver" class="hidden absolute inset-0 flex items-center justify-center bg-black/30 rounded-[22px] z-10"></div></div>
+        <div class="flex items-center justify-center gap-3 mt-4"><button id="pmHint" class="bg-white border-2 border-rose-200 text-rose-600 font-bold py-2 px-6 rounded-full"><i class="fas fa-lightbulb"></i> Petunjuk</button><span class="text-xs text-gray-500">Leret atau ketik dua jiran</span></div>
+      </div>`;
+      boardEl=$('#pmBoard',el);
+      let start=null;
+      boardEl.addEventListener('pointerdown',e=>{ if(busy) return; start={x:e.clientX,y:e.clientY,cell:cellAt(e)}; });
+      boardEl.addEventListener('pointerup',e=>{ if(!start||!start.cell||busy){ start=null; return; } const dx=e.clientX-start.x, dy=e.clientY-start.y, a=start.cell; start=null;
+        if(Math.max(Math.abs(dx),Math.abs(dy))>S/3){ const b=Math.abs(dx)>Math.abs(dy)?[a[0],a[1]+Math.sign(dx)]:[a[0]+Math.sign(dy),a[1]]; if(b[0]>=0&&b[1]>=0&&b[0]<N&&b[1]<N) trySwap(a,b); return; }
+        if(sel && Math.abs(sel[0]-a[0])+Math.abs(sel[1]-a[1])===1){ const s0=sel; sel=null; trySwap(s0,a); }
+        else { sel=(sel&&sel[0]===a[0]&&sel[1]===a[1])?null:a; render(); } });
+      $('#pmHint',el).onclick=hint;
+      this._rs=()=>layout(); window.addEventListener('resize',this._rs);
+      startLevel(); layout();
+    },
+    unmount(){ alive=false; clearHint(); window.removeEventListener('resize',this._rs); els.clear(); }
+  };
+})();
+
+/* ---------- 7. Rehat Mata 20-20-20 ---------- */
+const MataGame = (() => {
+  let root, timers=[], raf=0, alive=false, taps=0, stars=0;
+  const T=(f,ms)=>timers.push(setTimeout(f,ms));
+  const stage=html=>{ $('#mtStage',root).innerHTML=html; };
+  function intro(){ stage(`<div class="text-6xl mb-3">👀</div>
+    <div class="bg-white/90 rounded-3xl p-5 text-left max-w-md mx-auto mb-5 shadow-sm">
+      <p class="font-bold text-cyan-700 mb-2">Peraturan 20-20-20</p>
+      <p class="text-sm text-gray-700">Setiap <b>20 minit</b> menghadap skrin, pandang sesuatu sejauh <b>20 kaki (±6 meter)</b> selama <b>20 saat</b>.</p>
+      <p class="text-sm text-gray-700 mt-2">Sesi ini ±1½ minit: <b>① ikut titik</b> → <b>② kelip mata</b> → <b>③ pandang jauh</b>.</p>
+      <p class="text-xs text-gray-500 mt-2">Tanggalkan cermin mata jika selesa. Hentikan jika mata pedih atau pening.</p></div>
+    <button id="mtGo" class="btn-bounce bg-cyan-500 text-white font-bold py-3 px-10 rounded-full text-lg shadow-lg">Mula</button>`);
+    $('#mtGo',root).onclick=track; }
+  // ① ikut titik: gerakan lemniskat + bulatan; sesekali titik jadi ⭐ untuk diketik
+  function track(){ taps=0; stars=0;
+    stage(`<p class="font-bold text-cyan-700 mb-1">① Ikut titik dengan <u>mata sahaja</u>, kepala diam</p><p class="text-xs text-gray-500 mb-3">Bila titik bertukar ⭐, ketik ia! <span id="mtTap" class="font-bold text-yellow-600">⭐ 0</span></p>
+      <div id="mtArea" class="relative mx-auto rounded-3xl overflow-hidden" style="position:relative;overflow:hidden;width:100%;max-width:420px;aspect-ratio:4/3;background:radial-gradient(circle at 50% 50%,#ecfeff,#a5f3fc)">
+        <div id="mtDot" class="absolute flex items-center justify-center" style="position:absolute;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#0891b2;box-shadow:0 0 18px #22d3ee;font-size:30px;cursor:pointer;transition:background .2s"></div></div>
+      <div class="timer-bar-container mt-4 max-w-[420px] mx-auto"><div id="mtBar" class="timer-bar" style="background:#06b6d4"></div></div>`);
+    const area=$('#mtArea',root), dot=$('#mtDot',root), bar=$('#mtBar',root), DUR=30000, t0=performance.now();
+    let starOn=false;
+    dot.onclick=()=>{ if(starOn){ starOn=false; taps++; dot.textContent=''; dot.style.background='#0891b2'; $('#mtTap',root).textContent='⭐ '+taps; } };
+    const pats=[t=>[Math.sin(t),Math.sin(2*t)/2], t=>[Math.cos(t),Math.sin(t)], t=>[Math.sin(t),0], t=>[0,Math.sin(t)]];
+    const loop=()=>{ if(!alive) return; const now=performance.now(), e=now-t0, ph=Math.min(3,Math.floor(e/(DUR/4))), t=e/1000*1.3;
+      const [x,y]=pats[ph](t); const W=area.clientWidth, H=area.clientHeight;
+      dot.style.left=(W/2+x*(W/2-30))+'px'; dot.style.top=(H/2+y*(H/2-30))+'px'; bar.style.width=Math.max(0,100-e/DUR*100)+'%';
+      if(!starOn && Math.random()<0.011){ starOn=true; stars++; dot.textContent='⭐'; dot.style.background='#fde68a'; T(()=>{ if(starOn){ starOn=false; dot.textContent=''; dot.style.background='#0891b2'; } },1400); }
+      if(e>=DUR){ clearInterval(iv); blink(); } };
+    const iv=setInterval(loop,33); timers.push(iv); loop(); }
+  // ② kelip mata perlahan 10 kali
+  function blink(){ let n=0;
+    stage(`<p class="font-bold text-cyan-700 mb-4">② Kelip mata perlahan mengikut irama</p>
+      <div id="mtEye" class="text-8xl mb-3" style="transition:transform .5s">👁️</div><div class="text-3xl font-extrabold text-cyan-700"><span id="mtN">0</span>/10</div>
+      <p class="text-sm text-gray-500 mt-2">Pejam rapat seketika… buka. Ini membasahkan semula mata yang kering.</p>`);
+    const eye=$('#mtEye',root);
+    for(let i=0;i<10;i++){ T(()=>{ eye.textContent='😌'; eye.style.transform='scaleY(.6)'; },i*1600); T(()=>{ eye.textContent='👁️'; eye.style.transform='scaleY(1)'; $('#mtN',root).textContent=++n; },i*1600+800); }
+    T(far,10*1600+400); }
+  // ③ pandang jauh 20 saat
+  function far(){ let c=20;
+    stage(`<div class="rounded-3xl p-8 text-white mx-auto max-w-md" style="background:linear-gradient(160deg,#0e7490,#164e63)">
+      <p class="font-bold text-lg mb-1">③ Alihkan pandangan dari skrin</p>
+      <p class="text-sm text-cyan-100 mb-6">Pandang objek sejauh ±6 meter: tingkap, pokok, hujung koridor. Bunyi akan berbunyi bila selesai.</p>
+      <div id="mtC" class="text-8xl font-extrabold">20</div><div class="text-sm text-cyan-100 mt-2">saat</div></div>`);
+    let ctx=null; try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch{}
+    const iv=setInterval(()=>{ if(!alive) return clearInterval(iv); c--; $('#mtC',root).textContent=c;
+      if(c<=0){ clearInterval(iv); if(ctx){ beep(ctx,{freq:880,dur:.25,vol:.15}); T(()=>beep(ctx,{freq:1175,dur:.35,vol:.15}),280); T(()=>ctx.close(),1200); } done(); } },1000);
+    timers.push(iv); }
+  function done(){ stage(`<div class="text-6xl mb-2">🌿</div><h3 class="text-2xl font-extrabold text-cyan-700 mb-2">Mata anda dah berehat!</h3>
+      <p class="text-gray-600 mb-1">⭐ Ditangkap: <b>${taps}/${stars}</b></p>
+      <div class="bg-white/90 rounded-2xl p-4 text-left text-sm max-w-md mx-auto my-4 shadow-sm"><b>Tip skrin:</b>
+        <ul class="list-disc list-inside text-gray-700 mt-1 space-y-1"><li>Jarak skrin sepanjang lengan, bahagian atas skrin paras mata.</li><li>Kecerahan skrin sepadan dengan cahaya bilik; elak silau tingkap.</li><li>Ulang rehat mata ini setiap 20 minit.</li><li>Mata kerap kabur, pedih atau sakit kepala? Dapatkan pemeriksaan mata.</li></ul></div>
+      <button id="mtAgain" class="bg-cyan-500 text-white font-bold py-2 px-8 rounded-full">Ulang</button>`);
+    $('#mtAgain',root).onclick=()=>{ clear(); track(); }; }
+  function clear(){ timers.forEach(t=>{clearTimeout(t);clearInterval(t)}); timers=[]; cancelAnimationFrame(raf); }
+  return {
+    mount(el){ root=el; alive=true; el.innerHTML=`<h2 class="text-3xl md:text-4xl font-extrabold text-cyan-600 mb-2">Rehat Mata 20-20-20 👀</h2><p class="text-gray-600 mb-6">Untuk anda yang lama menghadap komputer.</p><div id="mtStage"></div>`; intro(); },
+    unmount(){ alive=false; clear(); }
+  };
+})();
+
+/* =====================================================================
+ ► GAMES — DAFTAR PERMAINAN (tambah game baru di sini)
+   type:'builtin' → modul dalam fail ini
+   type:'link'    → game di URL lain (open:'frame' dalam app | 'tab' tab baru)
+   status:'soon'  → kad "Akan Datang"
+   free:true      → tidak tertakluk kepada had sesi X-Break (cth. latihan pernafasan)
+   color: nama warna Tailwind (pink, blue, teal, green, yellow, indigo, cyan, rose, orange, purple)
+
+   ⚠️ SYARAT REKA BENTUK GAME BARU (supaya kekal "rehat", bukan gangguan):
+   - Mesti ada penamat semula jadi (nyawa / pusingan / masa tamat).
+   - Tiada leaderboard, streak harian, ganjaran kerana main lama atau kemajuan
+     yang terkumpul tanpa had (incremental / idle game).
+   - Satu pusingan sepatutnya selesai dalam 1–3 minit.
+===================================================================== */
+const GAMES = [
+  { id:'tenang',  title:'Tenang 1 Minit',        emoji:'🌬️', tag:'Pernafasan', color:'cyan',   desc:'Pernafasan kotak 4-4-4-4 untuk tenangkan minda dengan segera.', type:'builtin', module:BreathingGame, free:true },
+  { id:'mata',    title:'Rehat Mata 20-20-20',   emoji:'👀', tag:'Mata', color:'sky', desc:'Ikut titik, kelip mata dan pandang jauh. ±1½ minit untuk mata yang penat menghadap skrin.', type:'builtin', module:MataGame, free:true },
+  { id:'padan',   title:'Padan Minda',           emoji:'💚😊', tag:'Sentuh',     color:'rose',   desc:'Padankan simbol minda sihat. Kutip bintang dan kata-kata positif setiap tahap.', type:'builtin', module:PadanMinda, badge:'BARU' },
+  { id:'tepuk',   title:'Irama Tepuk Tangan',    emoji:'👏', tag:'Mikrofon',   color:'pink',   desc:'Tiru rentak tepukan komputer.', type:'builtin', module:ClapGame },
+  { id:'isyarat', title:'Ketua Gerak Isyarat',   emoji:'✌️🤟', tag:'Kamera AI', color:'blue',  desc:'Uji koordinasi dengan isyarat rawak menggunakan dua tangan.', type:'builtin', module:GestureGame, badge:'SUKAR!' },
+  { id:'jerit',   title:'Gema Kebebasan',        emoji:'🗣️', tag:'Mikrofon',   color:'teal',   desc:'Lepaskan tekanan melalui lontaran suara.', type:'builtin', module:ScreamGame },
+  { id:'kucing',  title:'Kucing Penangkap Buah', emoji:'🐱🍎', tag:'Sentuh / Kamera', color:'green', desc:'Gerakkan kucing menangkap buah, elak bom!', type:'builtin', module:KucingGame },
+  { id:'cawan',   title:'Susun Cawan',           emoji:'🥤', tag:'Sentuh / Kamera', color:'yellow', desc:'Ikut pergerakan cawan dan cari bola.', type:'builtin', module:CawanGame },
+  { id:'mitos',   title:'Mitos vs Fakta',        emoji:'🤔💡', tag:'Kuiz',      color:'indigo', desc:'Uji pengetahuan anda tentang salah faham kesihatan mental.', type:'link', url:'https://ncdjknkedah.github.io/MHfactvsmitosgame/', open:'frame' },
+  { id:'jam',     title:'Latihan Jam',           emoji:'⏰', status:'soon' },
+  { id:'corak',   title:'Rebut Corak',           emoji:'🎯', status:'soon' },
+  { id:'teka',    title:'Teka-teki',             emoji:'🧩', status:'soon' },
+];
+
+// Pilihan: tambah game tanpa edit kod — letak games.json (senarai objek type:'link') dalam repo.
+async function loadExtraGames(){
+  try{ const r=await fetch('games.json',{cache:'no-store'}); if(!r.ok) return; const extra=await r.json();
+    (Array.isArray(extra)?extra:[]).forEach(g=>{ if(!g||!g.id||GAMES.some(x=>x.id===g.id)) return; if(g.type!=='link'&&g.status!=='soon') return;
+      const firstSoon=GAMES.findIndex(x=>x.status==='soon'); GAMES.splice(firstSoon<0?GAMES.length:firstSoon,0,g); });
+    if($('#view-games').classList.contains('active')) renderGamesGrid();
+  }catch(e){}
+}
+
+/* =====================================================================
+ ► XBreak — sesi bertimer & kuota harian (disimpan dalam peranti sahaja)
+===================================================================== */
+const XBREAK = {
+  sessionMin: 5,     // tempoh satu sesi
+  extendMin: 3,      // lanjutan (sekali sahaja setiap sesi)
+  dailySessions: 3,  // bilangan sesi sehari
+};
+const XBreak = {
+  tick:0,
+  load(){ let st=null; try{ st=JSON.parse(lsGet('mrm_xbreak')||'null'); }catch{}
+    if(!st||st.day!==todayKL()) st={day:todayKL(),used:0,end:0,extended:false};
+    return st; },
+  save(st){ lsSet('mrm_xbreak',JSON.stringify(st)); },
+  active(){ const st=this.load(); return st.end>Date.now(); },
+  left(){ const st=this.load(); return Math.max(0,XBREAK.dailySessions-st.used); },
+  // pulangkan true jika boleh main; mula sesi baru jika perlu
+  begin(){ const st=this.load();
+    if(st.end>Date.now()) return true;
+    if(st.used>=XBREAK.dailySessions) return false;
+    st.used++; st.end=Date.now()+XBREAK.sessionMin*60000; st.extended=false; this.save(st); return true; },
+  extend(){ const st=this.load(); if(st.extended) return false; st.extended=true; st.end=Date.now()+XBREAK.extendMin*60000; this.save(st); return true; },
+  finish(){ const st=this.load(); st.end=0; this.save(st); },
+  startClock(onEnd){ this.stopClock(); const pill=$('#xbPill');
+    const upd=()=>{ const ms=this.load().end-Date.now(); if(ms<=0){ this.stopClock(); onEnd(); return; }
+      const m=Math.floor(ms/60000), sec=Math.floor(ms%60000/1000); pill.innerHTML=`<i class="fas fa-hourglass-half"></i> ${m}:${String(sec).padStart(2,'0')}`;
+      pill.className='fixed top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none px-4 py-2 rounded-full shadow-lg font-bold text-white '+(ms<60000?'bg-red-500 animate-pulse':'bg-purple-600'); };
+    upd(); this.tick=setInterval(upd,500); },
+  stopClock(){ clearInterval(this.tick); const p=$('#xbPill'); if(p) p.className='hidden'; },
+  banner(){ const st=this.load(), left=this.left(), act=st.end>Date.now();
+    const dots=Array.from({length:XBREAK.dailySessions},(_,i)=>`<span class="inline-block w-3 h-3 rounded-full mx-0.5 ${i<st.used?'bg-gray-300':'bg-green-500'}"></span>`).join('');
+    return `<div class="max-w-2xl mx-auto mb-8 bg-white/85 rounded-2xl p-4 shadow-sm border border-blue-100 text-sm text-center">
+      <div class="font-bold text-gray-700 mb-1">${dots} &nbsp; Baki sesi X-Break hari ini: <span class="text-blue-700">${left}/${XBREAK.dailySessions}</span></div>
+      <div class="text-gray-500">${act?'<b class="text-purple-700">Sesi sedang berjalan</b> — anda boleh tukar permainan dalam baki masa yang sama.':`Setiap sesi ${XBREAK.sessionMin} minit (boleh lanjut ${XBREAK.extendMin} minit sekali). <b>Tenang 1 Minit</b> dan <b>Rehat Mata</b> tiada had.`}</div></div>`;
+  }
+};
+
+function renderGamesGrid(){
+  const locked = !XBreak.active() && XBreak.left()===0;
+  $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Tenang 1 Minit dan Rehat Mata masih boleh digunakan.</span></div>`:'');
+  $('#gamesGrid').innerHTML = GAMES.map((g,i)=>{
+    if(g.status==='soon') return `<div class="bg-gray-100/60 p-6 rounded-3xl border-2 border-dashed border-gray-300 text-center opacity-70 flex flex-col justify-center"><div class="text-4xl mb-3 grayscale">${g.emoji}</div><h3 class="text-sm font-bold text-gray-500 mb-2">${esc(g.title)}</h3><span class="text-xs bg-gray-200 text-gray-600 px-3 py-1 rounded-full font-bold w-max mx-auto">Akan Datang</span></div>`;
+    const c=g.color||'blue', off=locked&&!g.free;
+    return `<a ${off?'':`href="#/game/${g.id}"`} class="card-tile relative p-6 border-2 border-${c}-200 text-center flex flex-col justify-between pop-in ${off?'opacity-50 grayscale pointer-events-none':''}" style="animation-delay:${i*.05}s">
+      ${g.badge?`<div class="absolute -top-3 -right-3 bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">${esc(g.badge)}</div>`:''}
+      ${g.free?`<div class="absolute -top-3 -left-3 bg-cyan-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">Tiada had</div>`:''}
+      <div><div class="text-5xl mb-3">${g.emoji}</div><h3 class="text-lg font-bold text-${c}-600 mb-2">${esc(g.title)}</h3>
+      <span class="bg-${c}-100 text-${c}-700 text-[10px] px-2 py-1 rounded-full uppercase font-bold block mx-auto w-max">${esc(g.tag||'')}</span>
+      <p class="text-xs text-gray-500 mt-2 mb-4">${esc(g.desc||'')}</p></div>
+      <span class="bg-${c}-500 text-white font-bold py-2 px-6 rounded-full text-sm w-full block">${off?'<i class="fas fa-lock"></i> Esok':'Main'} ${g.type==='link'&&g.open==='tab'?'<i class="fas fa-external-link-alt text-xs"></i>':''}</span></a>`;
+  }).join('') + `<div class="col-span-full mt-4">${HELP_HTML}</div>`;
+}
+
+let activeGame=null;
+function openGame(id){
+  const g=GAMES.find(x=>x.id===id && x.status!=='soon');
+  const host=$('#gameHost'); if(!g){ host.innerHTML='<p class="py-10">Permainan tidak dijumpai.</p>'; return; }
+  if(!g.free){
+    if(!XBreak.begin()){ location.replace('#/games'); return; }
+    XBreak.startClock(()=>timeUp(g));
+  }
+  Stats.bump(['games','game_'+g.id]);
+  if(g.type==='link'){
+    if(g.open==='tab'){ window.open(g.url,'_blank'); location.hash='#/games'; return; }
+    host.innerHTML=`<h2 class="text-2xl font-extrabold text-${g.color||'blue'}-600 mb-3">${g.emoji} ${esc(g.title)}</h2>
+      <div class="frame-wrap"><iframe src="${esc(g.url)}" allow="camera; microphone; fullscreen; autoplay" loading="lazy"></iframe></div>`;
+    activeGame=null; return;
+  }
+  host.innerHTML='<div class="fade-in"></div>'; activeGame=g.module; g.module.mount(host.firstChild);
+}
+function closeGame(){ XBreak.stopClock(); $('#xbOverlay').classList.add('hidden'); if(activeGame){ try{activeGame.unmount()}catch(e){} activeGame=null; } $('#gameHost').innerHTML=''; }
+function timeUp(g){
+  if(activeGame){ try{activeGame.unmount()}catch(e){} activeGame=null; }
+  $('#gameHost').innerHTML='';
+  const canExt=!XBreak.load().extended, ov=$('#xbOverlay');
+  ov.innerHTML=`<div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl pop-in">
+    <div class="text-6xl mb-3">🌿</div><h3 class="text-2xl font-extrabold text-purple-700 mb-2">Rehat selesai!</h3>
+    <p class="text-gray-600 mb-6">Minda dah segar? Jom sambung tugas dengan tenaga baharu 💪</p>
+    <a href="#/menu" class="block bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold py-3 rounded-full mb-3">Kembali Bertugas</a>
+    ${canExt?`<button id="xbExt" class="block w-full bg-gray-100 text-gray-700 font-bold py-3 rounded-full">+${XBREAK.extendMin} minit lagi (sekali sahaja)</button>`:'<p class="text-xs text-gray-400">Sesi ini telah dilanjutkan.</p>'}
+    <p class="text-xs text-gray-400 mt-4">Baki sesi hari ini: ${XBreak.left()}/${XBREAK.dailySessions}</p></div>`;
+  ov.classList.remove('hidden');
+  const b=$('#xbExt'); if(b) b.onclick=()=>{ XBreak.extend(); ov.classList.add('hidden'); openGame(g.id); };
+  if(!canExt) XBreak.finish();
+}
+
+/* =====================================================================
+ ► Stats — kaunter pengguna (Firebase Firestore, kiraan sahaja, tiada data peribadi)
+===================================================================== */
+const Stats = {
+  db:null, inc:null, queue:[],
+  async init(){
+    if(!CONFIG.firebase){ this.renderCounter(null); return; }
+    try{
+      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
+      if(!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+      this.db=firebase.firestore(); this.inc=firebase.firestore.FieldValue.increment;
+      // lawatan: sekali setiap sesi; peranti unik: sekali seumur peranti; harian: sekali sehari setiap peranti
+      const day=todayKL(), g=[], d=[];
+      if(!ssGet('mrm_s')){ ssSet('mrm_s','1'); g.push('visits'); d.push('visits'); }
+      if(!lsGet('mrm_dev')){ lsSet('mrm_dev', Date.now().toString(36)); g.push('devices'); }
+      if(lsGet('mrm_day')!==day){ lsSet('mrm_day',day); d.push('devices'); }
+      if(g.length||d.length) await this.bump(g,d);
+      this.queue.splice(0).forEach(([a,b])=>this.bump(a,b));
+      this.renderCounter(await this.getGlobal());
+    }catch(e){ console.warn('Stats:',e); this.renderCounter(null,true); }
+  },
+  async bump(globalFields=[], dailyFields=null){
+    if(!this.db){ if(CONFIG.firebase) this.queue.push([globalFields,dailyFields]); return; }
+    const gi={}; globalFields.forEach(f=>gi[f]=this.inc(1));
+    const di={}; (dailyFields??globalFields).forEach(f=>di[f]=this.inc(1));
+    const ps=[];
+    if(Object.keys(gi).length) ps.push(this.db.collection(CONFIG.statsCollection).doc('global').set(gi,{merge:true}));
+    if(Object.keys(di).length) ps.push(this.db.collection(CONFIG.dailyCollection).doc(todayKL()).set(di,{merge:true}));
+    try{ await Promise.all(ps); }catch(e){ console.warn('bump',e); }
+  },
+  async getGlobal(){ const s=await this.db.collection(CONFIG.statsCollection).doc('global').get(); return s.exists?s.data():{}; },
+  renderCounter(data, err){
+    const el=$('#usageCounter'); const to=fmtDate(todayKL());
+    if(!data){ el.innerHTML = err? '<span class="text-gray-500">Kaunter tidak dapat dimuatkan sekarang.</span>' : '<span class="text-gray-500"><i class="fas fa-info-circle"></i> Kaunter penggunaan belum disambung.</span>'; return; }
+    const n=v=>(v||0).toLocaleString('ms-MY');
+    el.innerHTML=`<span class="text-2xl">👥</span>
+      <span><b class="text-purple-700 text-xl">${n(data.devices)}</b> pengguna</span><span class="text-gray-300">|</span>
+      <span><b class="text-blue-700 text-xl">${n(data.visits)}</b> lawatan</span><span class="text-gray-300">|</span>
+      <span><b class="text-pink-700 text-xl">${n(data.screenings)}</b> saringan</span>
+      <span class="w-full text-xs text-gray-500">Sejak ${fmtDate(CONFIG.launchDate)} hingga ${to}</span>`;
+  },
+  async renderPage(){
+    const R=$('#statsRoot');
+    R.innerHTML=`<div class="text-center mb-8"><h2 class="text-4xl font-extrabold text-purple-700 mb-2">Statistik Penggunaan 📊</h2><p class="text-gray-600">Kiraan sahaja. Tiada nama, jawapan atau keputusan saringan individu disimpan.</p></div><div id="stBody" class="text-center text-gray-500" style="overflow-wrap:anywhere"><i class="fas fa-spinner fa-spin"></i> Memuatkan...</div>
+      <div class="text-center mt-8"><a href="#/menu" class="text-gray-500 font-bold"><i class="fas fa-home"></i> Menu Utama</a></div>`;
+    const B=$('#stBody');
+    if(!CONFIG.firebase){ B.innerHTML='<p class="bg-yellow-50 border border-yellow-200 p-4 rounded-xl">Kaunter belum disambung. Isi <code>CONFIG.firebase</code> dalam index.html.</p>'; return; }
+    for(let i=0;i<50&&!this.db;i++) await sleep(100);
+    if(!this.db){ B.textContent='Kaunter tidak dapat dimuatkan.'; return; }
+    try{
+      const g=await this.getGlobal();
+      const q=await this.db.collection(CONFIG.dailyCollection).get();
+      const days=q.docs.map(d=>({date:d.id,...d.data()})).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,60);
+      const n=v=>(v||0).toLocaleString('ms-MY');
+      const tile=(lbl,v,c)=>`<div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-${c}-100"><div class="text-3xl font-extrabold text-${c}-600">${n(v)}</div><div class="text-xs font-bold text-gray-500 uppercase">${lbl}</div></div>`;
+      const gameRows=GAMES.filter(x=>x.status!=='soon').map(x=>`<tr class="border-t"><td class="py-1 text-left">${x.emoji} ${esc(x.title)}</td><td class="text-right font-bold">${n(g['game_'+x.id])}</td></tr>`).join('');
+      const dayRows=days.map(d=>`<tr class="border-t"><td class="py-1 text-left">${fmtDate(d.date)}</td><td class="text-center">${n(d.devices)}</td><td class="text-center">${n(d.visits)}</td><td class="text-center">${n(d.screenings)}</td><td class="text-center">${n(d.referrals)}</td><td class="text-center">${n(d.games)}</td></tr>`).join('');
+      B.innerHTML=`<p class="mb-4 text-sm">Sejak <b>${fmtDate(CONFIG.launchDate)}</b> hingga <b>${fmtDate(todayKL())}</b></p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">${tile('Pengguna (peranti unik)',g.devices,'purple')}${tile('Lawatan',g.visits,'blue')}${tile('Saringan selesai',g.screenings,'pink')}${tile('… tanpa nama',g.screenAnon,'rose')}
+        ${tile('Borang rujukan dijana',g.referrals,'teal')}${tile('Audit tangki',g.audits,'orange')}${tile('Sesi permainan',g.games,'green')}</div>
+        <div class="grid md:grid-cols-3 gap-6 text-sm">
+          <div class="bg-white rounded-2xl p-4 shadow-sm"><h3 class="font-bold mb-2 text-left">Sesi mengikut permainan</h3><table class="w-full">${gameRows}</table></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm md:col-span-2 overflow-x-auto"><div class="flex justify-between items-center mb-2"><h3 class="font-bold">Harian (60 hari terkini)</h3><button id="stCsv" class="text-xs bg-purple-100 text-purple-700 font-bold px-3 py-1 rounded-full"><i class="fas fa-download"></i> CSV</button></div>
+            <table class="w-full"><thead><tr class="text-xs text-gray-500"><th class="text-left">Tarikh</th><th>Pengguna</th><th>Lawatan</th><th>Saringan</th><th>Rujukan</th><th>Permainan</th></tr></thead><tbody>${dayRows||'<tr><td colspan="6" class="py-3">Tiada data lagi.</td></tr>'}</tbody></table></div></div>
+        <p class="text-xs text-gray-400 mt-4">"Pengguna" dikira mengikut peranti/pelayar. Orang yang sama dengan telefon dan komputer dikira dua kali; pelayar yang dibersihkan dikira semula.</p>`;
+      $('#stCsv').onclick=()=>{ const h='tarikh,pengguna,lawatan,saringan,saringan_tanpa_nama,rujukan,audit,permainan\n';
+        const body=days.slice().reverse().map(d=>[d.date,d.devices||0,d.visits||0,d.screenings||0,d.screenAnon||0,d.referrals||0,d.audits||0,d.games||0].join(',')).join('\n');
+        const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([h+body],{type:'text/csv'})); a.download=`myrehatminda_statistik_${todayKL()}.csv`; a.click(); };
+    }catch(e){ B.textContent='Gagal memuatkan statistik. Sila cuba sebentar lagi.'; console.warn(e); }
+  }
+};
+
+/* =====================================================================
+ ► Saringan Minda Staf (Whooley + GAD-2 → PHQ-9 / GAD-7)
+===================================================================== */
+const PHQ9 = ['Kurang berminat atau kurang seronok melakukan sesuatu','Berasa sedih, murung atau putus harapan','Susah tidur, tidur tidak lena, atau tidur terlalu banyak','Berasa letih atau kurang bertenaga','Kurang selera makan atau makan berlebihan','Berasa diri tidak berguna, gagal, atau telah mengecewakan diri sendiri atau keluarga','Sukar menumpukan perhatian, contohnya semasa membaca atau menonton televisyen','Bergerak atau bercakap terlalu perlahan sehingga disedari orang lain, atau sebaliknya terlalu gelisah sehingga bergerak lebih daripada biasa','Terfikir lebih baik mati, atau terfikir untuk mencederakan diri sendiri dalam apa jua cara'];
+const GAD7 = ['Berasa gementar, resah atau tegang','Tidak dapat berhenti atau mengawal rasa bimbang','Terlalu bimbang tentang pelbagai perkara','Sukar untuk bertenang','Terlalu gelisah sehingga sukar duduk diam','Mudah berasa jengkel atau marah','Berasa takut seolah-olah sesuatu yang buruk akan berlaku'];
+const SCALE = ['Tidak pernah','Beberapa hari','Lebih separuh hari','Hampir setiap hari'];
+const sevPHQ = s => s<=4?[0,'Minimum']: s<=9?[1,'Ringan']: s<=14?[2,'Sederhana']: s<=19?[3,'Sederhana Teruk']:[4,'Teruk'];
+const sevGAD = s => s<=4?[0,'Minimum']: s<=9?[1,'Ringan']: s<=14?[2,'Sederhana']:[4,'Teruk'];
+const SEV_COL = ['green','blue','yellow','orange','red'];
+const ADVICE = [
+  'Tahap anda dalam julat normal. Teruskan rutin sihat: tidur cukup, bergerak aktif, rehat sejenak (X-break) semasa bekerja, dan kekal berhubung dengan rakan. Saring semula jika anda rasa ada perubahan.',
+  'Gejala ringan. Amalkan penjagaan kendiri secara konsisten: X-break setiap 1–2 jam, teknik pernafasan, aktiviti fizikal, kongsi perasaan dengan orang dipercayai. Saring semula dalam 2–4 minggu. Anda juga boleh berjumpa kaunselor jika mahu.',
+  'Gejala sederhana. Anda <b>disyorkan berjumpa Pegawai Psikologi Kaunseling</b> atau pegawai perubatan. Gunakan butang "Jana Borang Rujukan Kendiri" di bawah.',
+  'Gejala sederhana teruk. Anda <b>disyorkan mendapatkan penilaian pegawai perubatan</b> dalam masa terdekat, di samping sokongan kaunseling. Jana borang rujukan kendiri dengan tahap <b>Segera</b>.',
+  'Gejala teruk. Sila <b>dapatkan penilaian pegawai perubatan / pakar psikiatri dengan segera</b>. Jana borang rujukan kendiri dengan tahap <b>Segera</b> dan hubungi Unit Psikologi Kaunseling (04-774 1074) atau klinik terdekat.'
+];
+const CRISIS_HTML = `<div class="bg-red-50 border-4 border-red-400 rounded-3xl p-6 mb-6 text-left">
+  <h3 class="text-2xl font-extrabold text-red-600 mb-2"><i class="fas fa-heart-pulse"></i> Keselamatan anda paling penting</h3>
+  <p class="mb-3">Anda menyatakan ada terfikir lebih baik mati atau mencederakan diri. Anda tidak perlu menghadapinya seorang diri. Bantuan boleh didapati sekarang, tidak perlu menunggu temujanji:</p>
+  <div class="grid sm:grid-cols-3 gap-3 mb-3">
+    <a href="tel:999" class="bg-red-600 text-white rounded-2xl p-3 text-center font-bold"><div class="text-2xl">999</div><div class="text-xs">Kecemasan / Jabatan Kecemasan terdekat</div></a>
+    <a href="tel:15555" class="bg-teal-600 text-white rounded-2xl p-3 text-center font-bold"><div class="text-2xl">15555</div><div class="text-xs">Talian HEAL KKM (8 pg – 12 mlm)</div></a>
+    <a href="tel:0376272929" class="bg-blue-600 text-white rounded-2xl p-3 text-center font-bold"><div class="text-xl">03-7627 2929</div><div class="text-xs">Befrienders (24 jam)</div></a>
+  </div>
+  <p class="text-sm">Jika boleh, beritahu seseorang yang anda percayai sekarang dan minta dia bersama anda.</p></div>`;
+
+const Saringan = (() => {
+  let S;
+  const fresh = () => ({ step:'intro', anon:true, info:{nama:'',jawatan:'',unit:''}, wh:[null,null], g2:[null,null], phq:Array(9).fill(null), gad:Array(7).fill(null), needPHQ:false, needGAD:false, result:null, counted:false });
+  const R = () => $('#sarRoot');
+  const scaleRow = (key, i, val) => `<div class="grid grid-cols-2 md:grid-cols-4 gap-2">${SCALE.map((l,v)=>`<div class="opt ${val===v?'sel':''}" data-k="${key}" data-i="${i}" data-v="${v}"><div class="text-lg font-bold">${v}</div><div class="text-xs">${l}</div></div>`).join('')}</div>`;
+  const qCard = (n, text, body) => `<div class="bg-white/80 p-5 rounded-2xl border-2 border-white shadow-sm mb-4"><p class="font-bold mb-3 text-gray-800 flex gap-3"><span class="bg-pink-100 text-pink-600 rounded-full w-7 h-7 flex items-center justify-center flex-shrink-0 text-sm">${n}</span>${text}</p>${body}</div>`;
+  const header = (t, sub) => `<div class="text-center mb-6"><h2 class="text-3xl md:text-4xl font-extrabold text-pink-700 mb-1">${t}</h2>${sub?`<p class="text-gray-600">${sub}</p>`:''}</div>`;
+  const anonBadge = () => S.anon ? '<div class="text-center mb-4"><span class="bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded-full"><i class="fas fa-user-secret"></i> Mod Tanpa Nama</span></div>' : '';
+
+  function render(){ const r=R();
+    if(S.step==='intro'){ r.innerHTML = header('Are You OK? Jom Mulakan Saringan 💬','Saringan ringkas kemurungan & kebimbangan (Whooley, GAD-2, PHQ-9, GAD-7)') + `
+      <div class="max-w-2xl mx-auto">
+      <div class="bg-indigo-50 border-l-8 border-indigo-400 p-5 rounded-r-2xl mb-6 text-sm leading-relaxed">
+        <p class="mb-2"><b>Privasi anda:</b> jawapan diproses dalam peranti anda sahaja. Tiada nama, jawapan atau keputusan dihantar ke mana-mana pelayan. App hanya mengira <i>bilangan</i> saringan yang dibuat.</p>
+        <p>Saringan ini <b>bukan diagnosis</b>. Ia membantu anda menilai tahap diri dan memutuskan sama ada perlu mendapatkan sokongan.</p></div>
+      <p class="font-bold text-center mb-3">Bagaimana anda mahu membuat saringan?</p>
+      <div class="grid md:grid-cols-2 gap-4 mb-6">
+        <div class="opt p-5 ${S.anon?'sel':''}" data-mode="anon"><div class="text-4xl mb-2">🕶️</div><div class="font-bold text-lg">Tanpa Nama</div><div class="text-xs text-gray-500">Tiada maklumat diri diminta.</div></div>
+        <div class="opt p-5 ${!S.anon?'sel':''}" data-mode="named"><div class="text-4xl mb-2">🪪</div><div class="font-bold text-lg">Dengan Maklumat Diri</div><div class="text-xs text-gray-500">Nama dicetak pada slip keputusan & borang rujukan.</div></div>
+      </div>
+      <div id="sarInfo" class="${S.anon?'hidden':''} bg-white/80 p-5 rounded-2xl mb-6 grid md:grid-cols-3 gap-3">
+        <div><label class="lbl">Nama</label><input class="inp" data-f="nama" value="${esc(S.info.nama)}"></div>
+        <div><label class="lbl">Jawatan / Gred</label><input class="inp" data-f="jawatan" value="${esc(S.info.jawatan)}"></div>
+        <div><label class="lbl">Bahagian / Unit / PTJ</label><input class="inp" data-f="unit" value="${esc(S.info.unit)}"></div>
+      </div>
+      <div class="text-center"><button id="sarGo" class="btn-bounce bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold py-4 px-12 rounded-full shadow-xl text-xl">Mula Saringan <i class="fas fa-arrow-right ml-2"></i></button></div></div>`;
+      $$('[data-mode]',r).forEach(o=>o.onclick=()=>{ S.anon=o.dataset.mode==='anon'; render(); });
+      $$('[data-f]',r).forEach(i=>i.oninput=()=>S.info[i.dataset.f]=i.value);
+      $('#sarGo',r).onclick=()=>{ if(!S.anon && !S.info.nama.trim()){ alert('Sila isi nama, atau pilih Tanpa Nama.'); return; } S.step='p1'; render(); };
+    }
+    else if(S.step==='p1'){ r.innerHTML = anonBadge() + header('Bahagian 1: Saringan Awal') + `<div class="max-w-3xl mx-auto">
+      <p class="text-sm bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded-r-xl mb-4">Soalan 1–2: sepanjang <b>sebulan lalu</b>.</p>
+      ${['Adakah anda sering berasa murung, sedih atau tiada harapan?','Adakah anda sering kurang minat atau kurang seronok melakukan sesuatu?'].map((t,i)=>qCard(i+1,t,`<div class="grid grid-cols-2 gap-3 max-w-sm">${['Ya','Tidak'].map((l,v)=>`<div class="opt ${S.wh[i]===(v===0)?'sel':''}" data-k="wh" data-i="${i}" data-v="${v===0?1:0}">${l}</div>`).join('')}</div>`)).join('')}
+      <p class="text-sm bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded-r-xl mb-4 mt-6">Soalan 3–4: sepanjang <b>2 minggu lalu</b>, berapa kerap anda terganggu oleh perkara berikut?</p>
+      ${['Berasa gementar, resah atau tegang','Tidak dapat berhenti atau mengawal rasa bimbang'].map((t,i)=>qCard(i+3,t,scaleRow('g2',i,S.g2[i]))).join('')}
+      ${nav('intro','Seterusnya')}</div>`;
+      bindOpts(); bindNav(()=>{ if(S.wh.includes(null)||S.g2.includes(null)) return alert('Sila jawab semua soalan.');
+        S.needPHQ=S.wh.some(Boolean); S.needGAD=(S.g2[0]+S.g2[1])>=3;
+        S.step=S.needPHQ?'phq':S.needGAD?'gad':'result'; render(); });
+    }
+    else if(S.step==='phq' || S.step==='gad'){ const isP=S.step==='phq', arr=isP?S.phq:S.gad, Q=isP?PHQ9:GAD7;
+      r.innerHTML = anonBadge() + header(isP?'Bahagian 2: PHQ-9 (Kemurungan)':'Bahagian 3: GAD-7 (Kebimbangan)','Saringan awal anda menunjukkan perlu penilaian lanjut. Sepanjang <b>2 minggu lalu</b>, berapa kerap anda terganggu oleh perkara berikut?') +
+      `<div class="max-w-3xl mx-auto">${Q.map((t,i)=>qCard(i+1,t,scaleRow(isP?'phq':'gad',i,arr[i]))).join('')}${nav(isP?'p1':(S.needPHQ?'phq':'p1'),'Seterusnya')}</div>`;
+      bindOpts(); bindNav(()=>{ if(arr.includes(null)) return alert('Sila jawab semua soalan.'); S.step = isP && S.needGAD ? 'gad' : 'result'; render(); });
+    }
+    else if(S.step==='result'){ compute(); renderResult(); }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  const nav = (back, nextTxt) => `<div class="flex justify-between mt-8 border-t-2 border-gray-200/50 pt-6"><button data-back="${back}" class="btn-bounce bg-white font-bold py-3 px-8 rounded-full border-2 border-gray-300"><i class="fas fa-arrow-left mr-2"></i>Kembali</button><button data-next class="btn-bounce bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold py-3 px-10 rounded-full shadow-lg">${nextTxt} <i class="fas fa-arrow-right ml-2"></i></button></div>`;
+  function bindNav(onNext){ const r=R(); $('[data-back]',r).onclick=()=>{ S.step=$('[data-back]',r).dataset.back; render(); }; $('[data-next]',r).onclick=onNext; }
+  function bindOpts(){ $$('.opt[data-k]',R()).forEach(o=>o.onclick=()=>{ const k=o.dataset.k, i=+o.dataset.i, v=+o.dataset.v;
+    if(k==='wh') S.wh[i]=!!v; else S[k][i]=v;
+    $$(`.opt[data-k="${k}"][data-i="${i}"]`,R()).forEach(x=>x.classList.toggle('sel',x===o)); }); }
+
+  function compute(){
+    const sum=a=>a.reduce((x,y)=>x+(y||0),0);
+    const res={ date:new Date(), whooley:S.wh.some(Boolean), gad2:S.g2[0]+S.g2[1], phq:null, gad:null, item9:0, level:0 };
+    if(S.needPHQ){ res.phq=sum(S.phq); res.phqSev=sevPHQ(res.phq); res.item9=S.phq[8]||0; res.level=Math.max(res.level,res.phqSev[0]); }
+    if(S.needGAD){ res.gad=sum(S.gad); res.gadSev=sevGAD(res.gad); res.level=Math.max(res.level,res.gadSev[0]); }
+    S.result=res;
+    if(!S.counted){ S.counted=true; Stats.bump(S.anon?['screenings','screenAnon']:['screenings']); }
+  }
+  function summaryText(){ const r=S.result, p=[];
+    p.push(`Whooley: ${r.whooley?'Positif':'Negatif'}; GAD-2: ${r.gad2}/6 (${r.gad2>=3?'Positif':'Negatif'})`);
+    if(r.phq!==null) p.push(`PHQ-9: ${r.phq}/27 (${r.phqSev[1]})${r.item9>0?'; soalan 9 (idea mencederakan diri) positif':''}`);
+    if(r.gad!==null) p.push(`GAD-7: ${r.gad}/21 (${r.gadSev[1]})`);
+    return p.join('. ') + `. Tarikh saringan: ${r.date.toLocaleDateString('ms-MY')}.`; }
+  function scoreCard(title, score, max, sev){ const c=SEV_COL[sev[0]];
+    return `<div class="bg-white rounded-3xl p-6 shadow-lg border-2 border-${c}-200 text-center pop-in"><div class="text-sm font-bold text-gray-500 uppercase mb-1">${title}</div>
+      <div class="text-5xl font-extrabold text-${c}-600">${score}<span class="text-xl text-gray-400">/${max}</span></div>
+      <div class="mt-2 inline-block bg-${c}-100 text-${c}-700 font-bold px-4 py-1 rounded-full">${sev[1]}</div>
+      <div class="w-full bg-gray-100 rounded-full h-3 mt-4 overflow-hidden"><div class="h-3 bg-${c}-500 rounded-full" style="width:${score/max*100}%"></div></div></div>`; }
+  function renderResult(){ const r=S.result, R0=R();
+    const cards=[]; if(r.phq!==null) cards.push(scoreCard('Kemurungan (PHQ-9)',r.phq,27,r.phqSev)); if(r.gad!==null) cards.push(scoreCard('Kebimbangan (GAD-7)',r.gad,21,r.gadSev));
+    const negative = r.phq===null && r.gad===null;
+    const lvl = r.item9>0 ? 4 : r.level;
+    R0.innerHTML = anonBadge() + header('Keputusan Saringan', S.anon?'':`untuk <b>${esc(S.info.nama)}</b>`) + `<div class="max-w-4xl mx-auto">
+      ${r.item9>0?CRISIS_HTML:''}
+      ${negative?`<div class="bg-green-50 border-2 border-green-300 rounded-3xl p-6 text-center mb-6 pop-in"><div class="text-5xl mb-2">🌿</div><h3 class="text-2xl font-extrabold text-green-700">Saringan awal negatif</h3><p class="text-gray-600 text-sm mt-1">Whooley negatif dan GAD-2 = ${r.gad2}/6. Tiada tanda kemurungan atau kebimbangan yang ketara buat masa ini.</p></div>`
+        :`<div class="grid md:grid-cols-${cards.length} gap-6 mb-6">${cards.join('')}</div>`}
+      <div class="bg-white/90 rounded-3xl p-6 border-l-8 border-${SEV_COL[lvl]}-400 mb-6 shadow-sm"><h3 class="font-extrabold text-lg mb-2"><i class="fas fa-lightbulb text-yellow-500"></i> Nasihat untuk anda</h3><p class="text-gray-700 leading-relaxed">${ADVICE[lvl]}</p>
+        <p class="text-xs text-gray-500 mt-3">Keputusan ini adalah saringan awal, bukan diagnosis muktamad.</p></div>
+      <div class="bg-white/80 rounded-3xl p-6 mb-6"><h3 class="font-extrabold mb-3">Langkah seterusnya</h3>
+        <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <a href="#/rujukan" class="btn-bounce bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold p-4 rounded-2xl text-center ${lvl>=2?'ring-4 ring-teal-200':''}"><i class="fas fa-file-signature text-2xl block mb-1"></i>Jana Borang Rujukan Kendiri</a>
+          <button id="sarSlip" class="btn-bounce bg-white border-2 border-gray-300 font-bold p-4 rounded-2xl"><i class="fas fa-print text-2xl block mb-1"></i>Cetak Slip Keputusan</button>
+          <a href="#/game/tenang" class="btn-bounce bg-cyan-500 text-white font-bold p-4 rounded-2xl text-center"><i class="fas fa-wind text-2xl block mb-1"></i>Tenang 1 Minit</a>
+          <a href="#/audit" class="btn-bounce bg-purple-500 text-white font-bold p-4 rounded-2xl text-center"><i class="fas fa-battery-half text-2xl block mb-1"></i>Audit Tangki Tenaga</a>
+        </div></div>
+      ${HELP_HTML}
+      <div class="text-center mt-6"><button id="sarAgain" class="text-gray-500 font-bold"><i class="fas fa-redo"></i> Saring semula</button> · <a href="#/menu" class="text-gray-500 font-bold"><i class="fas fa-home"></i> Menu Utama</a></div></div>`;
+    $('#sarAgain',R0).onclick=()=>{ S=fresh(); render(); };
+    $('#sarSlip',R0).onclick=printSlip;
+  }
+  function printSlip(){ const r=S.result;
+    const html=`<div class="page"><table class="nob"><tr><td style="width:70px"><img src="${JATA}" style="width:64px"></td><td><b>JABATAN KESIHATAN NEGERI KEDAH</b><br>MyRehatMinda — Slip Keputusan Saringan Minda Staf<br><span class="small">Dijana: ${nowStr()}</span></td></tr></table>
+      <div class="sec"><b>Maklumat:</b> ${S.anon?'Tanpa Nama':`${esc(S.info.nama)} · ${esc(S.info.jawatan)} · ${esc(S.info.unit)}`}</div>
+      <div class="sec"><b>Keputusan:</b><br>${esc(summaryText())}</div>
+      <div class="sec"><b>Nasihat:</b><br>${ADVICE[r.item9>0?4:r.level]}</div>
+      <div class="sec small">Ini adalah saringan awal, bukan diagnosis. Talian HEAL 15555 · Befrienders 03-7627 2929 · Unit Psikologi Kaunseling JKN Kedah 04-774 1074 · Kecemasan 999.</div></div>`;
+    printHTML(html); }
+  return {
+    show(){ if(!S) S=fresh(); render(); },
+    get state(){ return S; },
+    summaryText: () => S && S.result ? summaryText() : '',
+  };
+})();
+
+/* =====================================================================
+ ► Rujukan Kendiri — BKI/1/11 (diubah suai untuk rujukan kendiri)
+===================================================================== */
+const TUJUAN = {
+  psikiatri: {t:'ISU PSIKIATRI DAN KESIHATAN MENTAL', ex:'Example; Acute stress, Adjustment disorder, MDD, ADHD and others.', hint:'Pilih jika berkaitan atau pernah didiagnos', o:['Acute stress reaction','Adjustment disorder','ADHD','Bipolar mood disorder','Eating disorder','General anxiety disorder','Insomnia','Major Depression Disorder','OCD','Panic attack','Post traumatic stress disorder','Phobia','Schizophrenia']},
+  perubatan: {t:'ISU PERUBATAN', ex:'Example; Non-adherence to treatment, Pre & Post operation, TOP/IUD and others.', o:['Ketidakpatuhan rawatan','Ketakutan dengan proses rawatan','Pra & Post pembedahan','Terminal illness']},
+  sosial: {t:'ISU SOSIAL', ex:'Example; Addictive behaviour, stress, bully, interpersonal communication and others.', o:['Addictive behaviour','Body image issues','Bully','Communication problems','Grief and bereavement','Bimbang','Keliru membuat keputusan','Murung','Kesedihan','Kesunyian','Lack of assertiveness','Masalah kemarahan','Masalah pengurusan kewangan','Masalah penyesuaian','Masalah perhubungan/ interpersonal','Poor coping skills','Suicide idea','Suicide attempt','Penderaan fizikal/ mental/ seksual','Self defeating behaviour','Stress','Trauma']},
+  keluarga: {t:'ISU PERKAHWINAN DAN KELUARGA', ex:'Example; divorce, marital problems, domestic violence and others.', o:['Masalah penceraian','Masalah rumah tangga','Keganasan rumah tangga','Masalah keibubapaan']},
+  kerja: {t:'ISU TEMPAT KERJA', ex:'Example; burnout, career issues, anger management, money problems and others.', o:['Burnout','Career issues','Low self-esteem','Keterhutangan serius','Masalah kesihatan','Masalah kesihatan mental','Masalah perhubungan','Motivasi rendah','Sexual harassment','Stres']}
+};
+const Rujukan = (() => {
+  let D;
+  const fresh = () => {
+    const s=Saringan.state, info=(s&&!s.anon)?s.info:{};
+    const r=s&&s.result; const lvl=r?(r.item9>0?4:r.level):0;
+    return { bahagian:info.unit||'', samb:'', oku:'Bukan OKU', okuJenis:[], okuLain:'', nama:info.nama||'', kp:'', umur:'', jantina:'', agama:'', agamaLain:'', bangsa:'', bangsaLain:'', warga:'Warganegara',
+      tel:'', telWaris:'', kahwin:'', kerja:'Kerajaan', jawatan:info.jawatan||'', alamat:'', isu:'', tujuan:{psikiatri:[],perubatan:[],sosial:[],keluarga:[],kerja:[]}, lain:{psikiatri:'',perubatan:'',sosial:'',keluarga:'',kerja:''},
+      sokongan: lvl>=3?['Kaunseling','Penilaian Pegawai Perubatan']:['Kaunseling'], segera: lvl>=4?'Segera Klinikal (urgent)': lvl>=3?'Segera':'Tidak Segera',
+      laporan:'Tidak', hubungi:['Telefon'], emel:'', sertakan:!!r, item9: r?r.item9>0:false };
+  };
+  const R=()=>$('#rujRoot');
+  const radio = (key, opts) => `<div class="flex flex-wrap gap-1">${opts.map(o=>`<span class="chip ${D[key]===o?'sel':''}" data-r="${key}" data-v="${esc(o)}">${o}</span>`).join('')}</div>`;
+  const multi = (key, opts) => `<div class="flex flex-wrap gap-1">${opts.map(o=>`<span class="chip ${D[key].includes(o)?'sel':''}" data-m="${key}" data-v="${esc(o)}">${o}</span>`).join('')}</div>`;
+  const field = (lbl, key, extra='', type='text') => `<div><label class="lbl">${lbl}</label><input type="${type}" class="inp" data-i="${key}" value="${esc(D[key])}" ${extra}></div>`;
+  const blk = (title, inner) => `<div class="bg-white/85 rounded-3xl p-5 md:p-6 mb-5 shadow-sm border border-white"><h3 class="font-extrabold text-teal-700 mb-4">${title}</h3>${inner}</div>`;
+  function kpDerive(){ const k=D.kp.replace(/\D/g,''); if(k.length!==12) return;
+    let yy=+k.slice(0,2), mm=+k.slice(2,4), dd=+k.slice(4,6); const now=new Date(); const cy=now.getFullYear()%100; const y=(yy>cy?1900:2000)+yy;
+    if(mm<1||mm>12||dd<1||dd>31) return; let age=now.getFullYear()-y; if(now.getMonth()+1<mm||(now.getMonth()+1===mm&&now.getDate()<dd)) age--;
+    if(!D.umur){ D.umur=String(age); const u=$('[data-i=umur]',R()); if(u) u.value=D.umur; }
+    if(!D.jantina){ D.jantina=(+k[11])%2?'Lelaki':'Perempuan'; render(true); } }
+  function render(keepScroll){ const r=R(); const y=window.scrollY;
+    r.innerHTML = `<div class="text-center mb-6"><h2 class="text-3xl md:text-4xl font-extrabold text-teal-700 mb-1">Borang Rujukan Kendiri 📝</h2><p class="text-gray-600">Borang Rujukan Kaunseling JKN Kedah (BKI/1/11) untuk merujuk diri sendiri</p></div>
+    <div class="max-w-4xl mx-auto">
+    <div class="bg-indigo-50 border-l-8 border-indigo-400 p-4 rounded-r-2xl mb-5 text-sm">Maklumat diisi dan borang dijana <b>dalam peranti anda sahaja</b>. Tiada apa yang dihantar secara automatik. Cetak atau simpan sebagai PDF, kemudian serahkan kepada Unit Psikologi Kaunseling JKN Kedah (tangan / faks ${CONFIG.upsk.faks}${CONFIG.upsk.emel?' / emel '+CONFIG.upsk.emel:''}).</div>
+    ${D.item9?CRISIS_HTML:''}
+    ${blk('Tahap Keutamaan', radio('segera',['Segera Klinikal (urgent)','Segera','Tidak Segera']) + '<p class="text-xs text-gray-500 mt-2">Dicadangkan berdasarkan keputusan saringan; anda boleh ubah.</p>')}
+    ${blk('Maklumat Diri', `<div class="grid md:grid-cols-2 gap-4">
+      ${field('Bahagian / Jabatan / Unit *','bahagian')}${field('No. Sambungan','samb')}
+      ${field('3) Nama *','nama')}${field('4) No. KP / Pasport *','kp','placeholder="xxxxxx-xx-xxxx"')}
+      ${field('5) Umur','umur','inputmode="numeric"')}<div><label class="lbl">6) Jantina</label>${radio('jantina',['Lelaki','Perempuan'])}</div>
+      <div><label class="lbl">7) Agama</label>${radio('agama',['Islam','Kristian','Hindu','Buddha','Lain-Lain'])}${D.agama==='Lain-Lain'?`<input class="inp mt-2" data-i="agamaLain" value="${esc(D.agamaLain)}" placeholder="Nyatakan">`:''}</div>
+      <div><label class="lbl">8) Bangsa</label>${radio('bangsa',['Melayu','Cina','India','Bumiputera','Lain-Lain'])}${D.bangsa==='Lain-Lain'?`<input class="inp mt-2" data-i="bangsaLain" value="${esc(D.bangsaLain)}" placeholder="Nyatakan">`:''}</div>
+      <div><label class="lbl">9) Kewarganegaraan</label>${radio('warga',['Warganegara','Bukan Warganegara'])}</div>
+      <div><label class="lbl">12) Status Perkahwinan</label>${radio('kahwin',['Bujang','Berkahwin','Bercerai','Balu / Duda'])}</div>
+      ${field('10) No. Tel. Rumah / HP *','tel','inputmode="tel"')}${field('11) No. Tel. Pejabat / Waris','telWaris','inputmode="tel"')}
+      <div><label class="lbl">13) Kategori Pekerjaan</label>${radio('kerja',['Kerajaan','Swasta','Bekerja Sendiri','Tidak Bekerja','Pesara','Pelajar'])}</div>
+      ${field('14) Jawatan / Gred *','jawatan')}
+      <div class="md:col-span-2"><label class="lbl">15) Alamat Rumah / Pejabat</label><textarea class="inp h-20" data-i="alamat">${esc(D.alamat)}</textarea></div>
+      ${field('Emel','emel','type="email"')}
+      <div><label class="lbl">2) Mobiliti / Ketidakupayaan</label>${radio('oku',['Bukan OKU','OKU'])}${D.oku==='OKU'?`<div class="mt-2">${multi('okuJenis',['Fizikal','Mental','Pendengaran','Pertuturan','Penglihatan','Pembelajaran','Berjalan','Bedridden','Crutches','Lain-lain'])}</div><input class="inp mt-2" data-i="okuLain" value="${esc(D.okuLain)}" placeholder="Lain-lain, nyatakan">`:''}</div>
+    </div>`)}
+    ${blk('16) Isu Yang Dihadapi', `<textarea class="inp h-28" data-i="isu" placeholder="Ceritakan secara ringkas dengan perkataan anda sendiri: apa yang dialami, sejak bila, dan bagaimana ia menjejaskan kerja atau kehidupan.">${esc(D.isu)}</textarea>
+      ${Saringan.summaryText()?`<label class="flex items-start gap-2 mt-3 text-sm cursor-pointer"><input type="checkbox" id="rjSert" class="mt-1 w-5 h-5" ${D.sertakan?'checked':''}><span>Sertakan ringkasan saringan kendiri dalam borang:<br><i class="text-gray-500">${esc(Saringan.summaryText())}</i></span></label>`:''}`)}
+    ${blk('17) Tujuan Rujukan <span class="text-xs font-normal text-gray-500">(pilih yang berkaitan)</span>', Object.entries(TUJUAN).map(([k,c])=>`<div class="mb-4"><div class="font-bold text-sm mb-1">${c.t} ${c.hint?`<span class="text-xs font-normal text-gray-500">· ${c.hint}</span>`:''}</div>
+      <div>${c.o.map(o=>`<span class="chip ${D.tujuan[k].includes(o)?'sel':''}" data-t="${k}" data-v="${esc(o)}">${o}</span>`).join('')}</div>
+      <input class="inp mt-1 text-sm" data-l="${k}" value="${esc(D.lain[k])}" placeholder="Lain-lain / nyatakan"></div>`).join(''))}
+    ${blk('Jenis Sokongan Dipohon', multi('sokongan',['Kaunseling','Penilaian Pegawai Perubatan','Penilaian Pakar Psikiatri']) + '<p class="text-xs text-gray-500 mt-2">Unit Psikologi Kaunseling akan menilai dan menyelaras rujukan lanjut jika perlu.</p>')}
+    ${blk('18) Pengakuan & Persetujuan', `<p class="text-sm mb-2">a. Saya membuat rujukan ini secara sukarela untuk diri saya sendiri. <b class="text-teal-700">✓ Ya</b></p>
+      <div class="text-sm mb-1">b. Penyediaan laporan sesi kaunseling:</div>${radio('laporan',['Ya','Tidak'])}<p class="text-xs text-gray-500 mb-3">Laporan hanya dikeluarkan selepas tiga kali pertemuan sesi kaunseling.</p>
+      <div class="text-sm mb-1">c. Saya bersetuju dihubungi oleh Unit Psikologi Kaunseling melalui:</div>${multi('hubungi',['Telefon','WhatsApp','Emel'])}`)}
+    <div class="text-center my-8"><button id="rjGen" class="btn-bounce bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-bold py-4 px-12 rounded-full shadow-xl text-xl"><i class="fas fa-file-pdf mr-2"></i> Pratonton & Cetak Borang</button>
+      <p class="text-xs text-gray-500 mt-2">Pilih "Save as PDF" dalam dialog cetak untuk menyimpan.</p></div>
+    <div id="rjPrev" class="hidden bg-gray-200 p-3 md:p-6 rounded-3xl overflow-x-auto"><div class="bki shadow-xl mx-auto" style="width:210mm"></div></div>
+    <div class="text-center mt-6"><button id="rjClear" class="text-gray-500 font-bold text-sm"><i class="fas fa-eraser"></i> Kosongkan borang</button> · <a href="#/saringan" class="text-gray-500 font-bold text-sm">Kembali ke Saringan</a> · <a href="#/menu" class="text-gray-500 font-bold text-sm"><i class="fas fa-home"></i> Menu Utama</a></div>
+    </div>`;
+    $$('[data-i]',r).forEach(i=>{ i.oninput=()=>{ D[i.dataset.i]=i.value; if(i.dataset.i==='kp') kpDerive(); }; });
+    $$('[data-l]',r).forEach(i=>i.oninput=()=>D.lain[i.dataset.l]=i.value);
+    $$('[data-r]',r).forEach(c=>c.onclick=()=>{ D[c.dataset.r]=c.dataset.v; render(true); });
+    $$('[data-m]',r).forEach(c=>c.onclick=()=>{ const a=D[c.dataset.m], v=c.dataset.v; a.includes(v)?a.splice(a.indexOf(v),1):a.push(v); c.classList.toggle('sel'); });
+    $$('[data-t]',r).forEach(c=>c.onclick=()=>{ const a=D.tujuan[c.dataset.t], v=c.dataset.v; a.includes(v)?a.splice(a.indexOf(v),1):a.push(v); c.classList.toggle('sel');
+      if(['Suicide idea','Suicide attempt'].includes(v) && a.includes(v) && !D.item9){ D.item9=true; D.segera='Segera Klinikal (urgent)'; render(true); } });
+    const s=$('#rjSert',r); if(s) s.onchange=()=>D.sertakan=s.checked;
+    $('#rjGen',r).onclick=generate;
+    $('#rjClear',r).onclick=()=>{ if(confirm('Kosongkan semua maklumat dalam borang?')){ D=fresh(); render(); } };
+    if(keepScroll) window.scrollTo(0,y); else window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function generate(){
+    const miss=[['bahagian','Bahagian/Jabatan/Unit'],['nama','Nama'],['kp','No. KP'],['tel','No. Tel'],['jawatan','Jawatan/Gred']].filter(([k])=>!String(D[k]).trim()).map(x=>x[1]);
+    if(!D.isu.trim() && !Object.values(D.tujuan).some(a=>a.length) && !Object.values(D.lain).some(Boolean)) miss.push('Isu / Tujuan rujukan');
+    if(miss.length) return alert('Sila lengkapkan: '+miss.join(', '));
+    const html=formHTML(D); const p=$('#rjPrev'); p.classList.remove('hidden'); p.firstElementChild.innerHTML=html; p.scrollIntoView({behavior:'smooth'});
+    Stats.bump(['referrals']);
+    setTimeout(()=>printHTML(html),600);
+  }
+  return { show(){ if(!D) D=fresh(); render(); } };
+})();
+
+/* ---------- jana HTML borang BKI/1/11 (rujukan kendiri) ---------- */
+function formHTML(D){
+  const U=CONFIG.upsk;
+  const ck=(on,l)=>`<span style="white-space:nowrap;margin-right:8px"><span class="ck ${on?'on':''}"></span>${l}</span>`;
+  const f=v=>`<span class="fill">${esc(v)}</span>`;
+  const isuParts=[D.isu.trim()]; if(D.sertakan && Saringan.summaryText()) isuParts.push('Saringan kendiri (bukan diagnosis): '+Saringan.summaryText());
+  const tujRow=k=>{ const c=TUJUAN[k], sel=D.tujuan[k].slice(); if(D.lain[k].trim()) sel.push(D.lain[k].trim());
+    return `<tr><td style="height:${sel.length?'auto':'20px'}"><b>${c.t}.</b> <span class="ex">${c.ex} Please specify :</span><br>${f(sel.join('; '))}</td></tr>`; };
+  const ts=nowStr();
+  const p1=`<div class="page">
+  <table class="nob"><tr><td style="width:120px;text-align:center"><img src="${JATA}" style="width:80px"></td>
+   <td style="font-weight:700;font-size:9pt;line-height:1.3">${U.nama}<br>${U.alamat.join('<br>')}</td>
+   <td style="font-weight:700;font-size:9pt;vertical-align:middle">No. Telefon : ${U.tel}<br>Faksimili &nbsp;&nbsp;: ${U.faks}${U.emel?'<br>Emel : '+esc(U.emel):''}</td>
+   <td style="text-align:right;vertical-align:top"><div class="ver">BKI/1/11</div><div class="ver" style="border-top:none">VERSI 2024</div><div class="small" style="margin-top:2px;font-weight:700">RUJUKAN KENDIRI</div></td></tr></table>
+  <table class="nob" style="margin-top:4px"><tr><td style="width:72%"><div class="ttl"><div style="font-weight:700;font-size:11pt">BORANG RUJUKAN KAUNSELING (RUJUKAN KENDIRI)</div><div>Diisi oleh staf Jabatan Kesihatan Negeri Kedah untuk diri sendiri</div></div></td>
+   <td><div style="border:1px solid #000;padding:2px 6px;font-size:8.5pt">${['Segera Klinikal (urgent)','Segera','Tidak Segera'].map(x=>`<div>${ck(D.segera===x,x)}</div>`).join('')}</div></td></tr></table>
+  <table class="nob" style="margin:4px 0"><tr><td class="h">BAHAGIAN/ JABATAN/ UNIT/ WAD : ${f(D.bahagian)}</td><td class="h" style="text-align:right">NO. SAMB : ${f(D.samb)}</td></tr></table>
+  <table style="border:1.5px solid #000">
+   <tr><td class="h" style="width:33%">1) KLIEN YANG DIRUJUK ADALAH :</td><td colspan="3">${ck(true,'Staf Jabatan Kesihatan Negeri Kedah')} <i>— rujukan kendiri</i></td></tr>
+   <tr><td class="h" rowspan="2">2) MAKLUMAT MOBILITI/<br>&nbsp;&nbsp;&nbsp;&nbsp;KETIDAKUPAYAAN KLIEN :</td><td colspan="3">${ck(D.oku==='Bukan OKU','Bukan OKU')} ${ck(D.oku==='OKU','OKU')}</td></tr>
+   <tr><td colspan="3" style="font-size:8.5pt">${['Fizikal','Mental','Pendengaran','Pertuturan','Penglihatan','Pembelajaran','Berjalan','Bedridden','Crutches','Lain-lain'].map(x=>ck(D.oku==='OKU'&&D.okuJenis.includes(x),x)).join(' ')} ${D.okuLain?'Nyatakan : '+f(D.okuLain):''}</td></tr>
+   <tr><td class="h">3) NAMA :</td><td colspan="3">${f(D.nama.toUpperCase())}</td></tr>
+   <tr><td class="h">4) NO.KP / PASPORT :</td><td>${f(D.kp)}</td><td class="h" style="width:12%">5) UMUR :</td><td>${f(D.umur)}</td></tr>
+   <tr><td class="h">6) JANTINA :</td><td colspan="3">${ck(D.jantina==='Lelaki','Lelaki')} ${ck(D.jantina==='Perempuan','Perempuan')}</td></tr>
+   <tr><td class="h">7) AGAMA :</td><td colspan="3">${['Islam','Kristian','Hindu','Buddha'].map(x=>ck(D.agama===x,x)).join(' ')} ${ck(D.agama==='Lain-Lain','Lain-Lain :')} ${f(D.agama==='Lain-Lain'?D.agamaLain:'')}</td></tr>
+   <tr><td class="h">8) BANGSA :</td><td colspan="3">${['Melayu','Cina','India','Bumiputera'].map(x=>ck(D.bangsa===x,x)).join(' ')} ${ck(D.bangsa==='Lain-Lain','Lain-Lain :')} ${f(D.bangsa==='Lain-Lain'?D.bangsaLain:'')}</td></tr>
+   <tr><td class="h">9) KEWARGANEGARAAN :</td><td colspan="3">${ck(D.warga==='Warganegara','Warganegara')} ${ck(D.warga==='Bukan Warganegara','Bukan Warganegara')}</td></tr>
+   <tr><td class="h">10) NO. TEL. RUMAH/HP:</td><td>${f(D.tel)}</td><td class="h" colspan="2">11) NO. TEL. PEJABAT/WARIS : ${f(D.telWaris)}</td></tr>
+   <tr><td class="h">12) STATUS PERKAHWINAN :</td><td colspan="3">${['Bujang','Berkahwin','Bercerai','Balu / Duda'].map(x=>ck(D.kahwin===x,x)).join(' ')}</td></tr>
+   <tr><td class="h">13) KATEGORI PEKERJAAN :</td><td colspan="3" style="font-size:8.5pt">${['Kerajaan','Swasta','Bekerja Sendiri','Tidak Bekerja','Pesara','Pelajar'].map(x=>ck(D.kerja===x,x)).join(' ')}</td></tr>
+   <tr><td class="h">14) JAWATAN/GRED :</td><td colspan="3">${f(D.jawatan)}</td></tr>
+   <tr><td class="h">15) ALAMAT RUMAH /PEJABAT :</td><td colspan="3">${f(D.alamat)}</td></tr>
+  </table>
+  <div class="sec"><b>16) ISU YANG DIHADAPI (DINYATAKAN OLEH KLIEN) :</b><br>${f(isuParts.filter(Boolean).join('\n')).replace(/\n/g,'<br>')}
+   <div style="margin-top:4px"><b>17) TUJUAN RUJUKAN :</b></div>
+   <table style="margin-top:2px">${['psikiatri','perubatan','sosial','keluarga','kerja'].map(tujRow).join('')}</table>
+   <div style="margin-top:4px"><b>JENIS SOKONGAN DIPOHON :</b> ${['Kaunseling','Penilaian Pegawai Perubatan','Penilaian Pakar Psikiatri'].map(x=>ck(D.sokongan.includes(x),x)).join(' ')}</div></div>
+  <div class="sec"><b>18) PENGAKUAN DAN PERSETUJUAN KLIEN (WAJIB ISI)</b>
+   <div style="margin-left:10px"><b>a.</b> Saya membuat rujukan kaunseling ini secara sukarela untuk diri sendiri &nbsp; ${ck(true,'Ya')}<br>
+   <b>b.</b> Penyediaan laporan sesi kaunseling &nbsp; ${ck(D.laporan==='Ya','Ya')} ${ck(D.laporan==='Tidak','Tidak')}<br><span class="small">* Nota: Laporan sesi kaunseling hanya akan dikeluarkan <b>selepas tiga kali pertemuan sesi kaunseling</b>.</span><br>
+   <b>c.</b> Saya bersetuju dihubungi oleh Unit Psikologi Kaunseling melalui &nbsp; ${['Telefon','WhatsApp','Emel'].map(x=>ck(D.hubungi.includes(x),x)).join(' ')}</div></div>
+  <div class="sec" style="min-height:17mm"><b>19) MAKLUMAT PERUJUK — RUJUKAN KENDIRI (WAJIB ISI)</b>
+   <table class="nob" style="margin-top:3px"><tr><td style="width:25%">Tandatangan :<br><br>.............................</td><td style="width:28%">Nama :<br>${f(D.nama.toUpperCase())}</td><td style="width:20%">Tarikh dan Masa :<br>${f(ts)}</td><td>No. Telefon dan Emel :<br>${f(D.tel)}${D.emel?'<br>'+f(D.emel):''}</td></tr></table></div>
+  <table class="nob small" style="margin-top:3px"><tr><td style="width:62px;font-weight:700">MAKLUMAN :</td><td style="font-weight:700">
+   1. Rujukan kendiri ini adalah SULIT dan hanya digunakan oleh Unit Psikologi Kaunseling.<br>
+   2. Semua Rujukan Akan Diberi Respon Tiga (3) Hari Bekerja Dari Tarikh Rujukan Diterima.<br>
+   3. Tarikh Temujanji Akan Ditentukan Oleh Pegawai Psikologi Yang Bertugas.<br>
+   4. Jika anda dalam krisis atau terfikir untuk mencederakan diri, JANGAN tunggu temujanji: hubungi 999 / Jabatan Kecemasan terdekat atau Talian HEAL 15555.<br>
+   <span style="font-weight:400">*Borang dijana melalui MyRehatMinda (JKN Kedah) pada ${ts}.</span></td></tr></table>
+  </div>`;
+  const B=['Kemahiran komunikasi interpersonal','Motivational interviewing','Kemahiran strategi daya tindak','Terapi keluarga dan perkahwinan','Pengurusan kendiri (self-help)','Kemahiran Penyesuaian (Adjustment)','Kemahiran keibubapaan','Pengurusan kemarahan','Psiko-pendidikan','Kedukaan dan kehilangan','Hipnosis','Pengurusan stres','Pengurusan kewangan','Pengurusan tekanan','Terapi relaksasi','Modifikasi tingkah laku','Pembangunan kerjaya','Psiko-spritual','Intervensi Krisis','Intervensi Konflik','Terapi seni ekspresif','Lain-Lain. Nyatakan:'];
+  const rows=[]; for(let i=0;i<B.length;i+=3) rows.push(`<tr>${B.slice(i,i+3).map(x=>`<td style="border:none">${ck(false,x)}</td>`).join('')}</tr>`);
+  const p2=`<div class="page">
+   <table class="nob"><tr><td><b>Lampiran 1 (samb…)</b></td><td style="text-align:right"><div class="ver" style="display:inline-block">BKI/1/11 · VERSI 2024</div></td></tr></table>
+   <div class="ttl" style="margin:6px 0;font-weight:700;font-size:11pt">KEGUNAAN UNIT PSIKOLOGI KAUNSELING</div>
+   <div class="sec"><b>B) CADANGAN PELAN INTERVENSI KAUNSELING</b><table class="nob" style="margin-top:4px">${rows.join('')}</table></div>
+   <div class="sec"><b>C) TERIMA BORANG RUJUKAN DAN TINDAKAN</b>
+    <table class="grid4" style="margin-top:4px"><tr><td style="height:16mm">Tarikh Rujukan Diterima/ Nama Penerima :</td><td>Tarikh Respon/ Masa :</td><td>Tarikh dan Masa Temujanji :</td><td>No. Daftar Kes :</td></tr></table>
+    <table style="margin-top:4px"><tr><td style="height:12mm">Nama Pegawai Psikologi yang Mengendalikan Kes :</td></tr>
+    <tr><td style="height:40mm">Ulasan Pegawai Psikologi yang Mengendalikan Kes :</td></tr>
+    <tr><td style="height:16mm">Tandatangan dan Cop :</td></tr><tr><td style="height:16mm">Tandatangan Ketua Unit Psikologi Kaunseling :</td></tr></table></div>
+  </div>`;
+  return p1+p2;
+}
+function printHTML(html){ const pr=$('#printRoot'); pr.innerHTML=html; document.body.classList.add('print-mode');
+  const done=()=>{ document.body.classList.remove('print-mode'); window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done); setTimeout(()=>{ window.print(); setTimeout(done,1500); },100); }
+
+/* =====================================================================
+ ► Audit Tangki Tenaga (dipindah dari versi asal)
+===================================================================== */
+const quizData=[
+ {id:'fizikal',title:'Tangki Fizikal',short:'Fizikal',icon:'fa-running',color:'orange',questions:["Saya mendapat tidur yang mencukupi hampir setiap hari.","Saya bangun pagi dengan rasa segar dan bertenaga.","Saya menjaga pemakanan dengan baik dan teratur.","Saya melakukan aktiviti fizikal sekurang-kurangnya 2–3 kali seminggu.","Badan saya jarang terasa lesu tanpa sebab yang jelas.","Saya mengambil masa rehat yang mencukupi ketika bekerja.","Pernafasan saya terasa tenang dan tidak laju sepanjang hari.","Saya menjaga hidrasi dengan minum air secukupnya.","Saya mampu melakukan aktiviti harian tanpa keletihan melampau.","Kesihatan fizikal saya berada dalam keadaan baik."]},
+ {id:'mental',title:'Tangki Mental',short:'Mental',icon:'fa-brain',color:'blue',questions:["Saya dapat fokus dengan baik pada tugasan yang sedang dilakukan.","Fikiran saya jarang dipenuhi ruminasi atau overthinking.","Saya mempunyai perancangan harian yang jelas.","Saya mampu membuat keputusan tanpa rasa terlalu terbeban.","Saya dapat mengawal pemikiran negatif dengan baik.","Saya tahu keutamaan utama dalam hidup saya ketika ini.","Saya berasa jelas tentang matlamat jangka pendek saya.","Saya jarang merasa keletihan mental yang melampau.","Saya memberi ruang untuk refleksi diri secara berkala.","Saya mampu menenangkan fikiran apabila berasa tertekan."]},
+ {id:'emosi',title:'Tangki Emosi',short:'Emosi',icon:'fa-heart',color:'pink',questions:["Saya berasa disayangi dan disokong oleh orang sekeliling.","Saya mampu meluahkan emosi dengan cara yang sihat.","Saya mengamalkan kesyukuran dalam kehidupan harian.","Saya jarang menyimpan dendam atau kemarahan berpanjangan.","Saya berasa hidup saya mempunyai makna.","Saya dapat mengawal emosi apabila berhadapan konflik.","Saya berasa gembira sekurang-kurangnya beberapa kali dalam seminggu.","Saya mengamalkan self-compassion ketika melakukan kesilapan.","Saya jarang merasa kesunyian yang mendalam.","Emosi saya secara keseluruhan stabil."]},
+ {id:'tingkahlaku',title:'Tangki Tingkah Laku',short:'Tingkah Laku',icon:'fa-users',color:'green',questions:["Saya mempunyai rutin harian yang konsisten.","Saya aktif melakukan aktiviti yang bermakna.","Saya tidak menangguhkan kerja penting secara berlebihan.","Saya terlibat dalam interaksi sosial secara berkala.","Saya mencuba perkara baru untuk perkembangan diri.","Saya memberi ganjaran sihat kepada diri selepas mencapai sesuatu.","Saya mampu bangun dan bertindak walaupun tidak bermotivasi.","Saya tidak terlalu bergantung kepada gajet untuk mengisi masa.","Saya mengambil tindakan apabila berdepan masalah.","Tingkah laku harian saya membantu meningkatkan kesejahteraan diri."]}
+];
+const actionPlans={
+ fizikal:["Pemakanan seimbang & mencukupi","Tidur berkualiti 7–8 jam","Hidrasi mencukupi","Senaman ringan berkala","Rehat berkala semasa kerja","Pendedahan cahaya matahari pagi","Pernafasan dalam & relaksasi","Pemeriksaan kesihatan berkala","Postur badan yang baik","Jadual harian konsisten"],
+ mental:["Fokus pada satu tugasan (single-tasking)","Perancangan harian jelas","Reframing kognitif","Pembelajaran perkara baru","Time blocking","Menetapkan keutamaan","Jurnal refleksi","Membaca bahan inspirasi","Mindfulness kognitif","Sasaran jangka pendek realistik"],
+ emosi:["Sokongan sosial","Amalan kesyukuran","Ekspresi emosi sihat","Memaafkan","Aktiviti spiritual","Sentuhan kasih sayang","Humor & ketawa","Muzik menenangkan","Self-compassion","Aktiviti yang memberi makna"],
+ tingkahlaku:["Tingkah laku aktif","Rutin harian teratur","Aktiviti fizikal ringan","Membantu orang lain","Terlibat dalam komuniti","Aktiviti kreatif","Cabaran kecil harian","Pencapaian mikro","Pengurusan masa berstruktur","Self-reward sihat"]
+};
+const compassionExamples=[
+ {bad:"Aku memang tak berguna.",good:"Aku sedang belajar. Semua orang buat silap.",context:"Gagal melakukan sesuatu tugas"},
+ {bad:"Aku lemah sebab tak mampu handle semua.",good:"Aku penat kerana aku telah berusaha. Aku perlukan rehat.",context:"Rasa penat melampau"},
+ {bad:"Kenapa aku tak boleh berhenti fikir?",good:"Ini hanya fikiran, bukan realiti. Aku boleh perlahan-lahan lepaskan.",context:"Overthinking / Ruminasi"},
+ {bad:"Hidup aku dah hancur.",good:"Ini pengalaman yang sukar, tapi bukan penamat.",context:"Menghadapi kegagalan"},
+ {bad:"Orang lain lebih hebat dari aku.",good:"Setiap orang ada perjalanan sendiri, termasuk aku.",context:"Membandingkan diri"},
+ {bad:"Aku memang teruk.",good:"Kritikan ini mungkin ada, tapi ia tidak menentukan nilai diri aku.",context:"Dikritik oleh orang lain"}
+];
+const Audit=(()=>{
+  let A; const fresh=()=>({step:'intro',name:'',sec:0,resp:Object.fromEntries(quizData.map(s=>[s.id,Array(10).fill(0)])),counted:false});
+  const R=()=>$('#auditRoot');
+  const EM=[{v:1,i:'😭',l:'Sangat Tidak Setuju'},{v:2,i:'🙁',l:'Tidak Setuju'},{v:3,i:'😐',l:'Neutral'},{v:4,i:'🙂',l:'Setuju'},{v:5,i:'🤩',l:'Sangat Setuju'}];
+  function render(){ const r=R();
+    if(A.step==='intro'){ r.innerHTML=`<div class="text-center py-4 fade-in"><h1 class="text-4xl md:text-5xl font-extrabold text-purple-700 mb-6">Audit Tangki Tenaga 🔋</h1>
+      <div class="bg-indigo-50 border-l-8 border-indigo-500 p-6 text-left rounded-r-3xl mb-8 max-w-3xl mx-auto"><h3 class="text-xl font-bold text-indigo-800 mb-3"><i class="fas fa-info-circle"></i> Apa itu Audit Tangki Tenaga?</h3>
+      <p class="mb-4">Seperti kenderaan perlukan minyak, kita juga ada 'tangki tenaga' yang perlu diisi. Audit ini mengukur 4 dimensi: 🏃 Fizikal, 🧠 Mental, ❤️ Emosi dan 🤝 Tingkah Laku, untuk mengenal pasti punca kelesuan (burnout) seawal mungkin.</p></div>
+      <div class="max-w-md mx-auto text-left bg-white/80 p-6 rounded-3xl mb-6 shadow-lg"><label class="lbl">Nama panggilan (pilihan, tidak disimpan)</label><input id="auN" class="inp" value="${esc(A.name)}" placeholder="Cth: Adibah Hebat"></div>
+      <button id="auGo" class="btn-bounce bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xl font-bold py-4 px-12 rounded-full shadow-xl">Mulakan Audit <i class="fas fa-arrow-right ml-2"></i></button></div>`;
+      $('#auGo',r).onclick=()=>{ A.name=$('#auN',r).value.trim(); A.step='quiz'; A.sec=0; render(); };
+    } else if(A.step==='quiz'){ const s=quizData[A.sec]; const answered=Object.values(A.resp).flat().filter(Boolean).length;
+      r.innerHTML=`<div class="mb-6 bg-white/60 p-4 rounded-2xl"><div class="flex justify-between text-sm font-bold mb-2"><span><i class="fas fa-route text-purple-500"></i> Perjalanan Audit</span><span>${Math.round(answered/40*100)}%</span></div><div class="w-full bg-gray-200 rounded-full h-4"><div class="bg-gradient-to-r from-purple-400 via-pink-500 to-blue-500 h-4 rounded-full" style="width:${answered/40*100}%"></div></div></div>
+      <div class="flex items-center justify-between mb-6"><h2 class="text-3xl font-extrabold text-${s.color}-500">${s.title}</h2><div class="text-3xl bg-${s.color}-500 text-white w-14 h-14 flex items-center justify-center rounded-2xl"><i class="fas ${s.icon}"></i></div></div>
+      <p class="bg-yellow-50 border-l-4 border-yellow-500 p-3 rounded-r-xl mb-6">Nilai berdasarkan keadaan diri dalam <b>2 minggu terakhir</b>.</p>
+      ${s.questions.map((q,i)=>`<div class="bg-white/70 p-5 rounded-3xl shadow-sm mb-4"><p class="font-bold mb-4 text-gray-800"><span class="bg-${s.color}-100 text-${s.color}-600 rounded-full px-2 mr-2">${i+1}</span>${q}</p>
+        <div class="flex justify-between gap-2 max-w-2xl mx-auto">${EM.map(e=>`<div class="emoji-radio text-center flex-1"><input type="radio" name="q${i}" id="q${i}v${e.v}" ${A.resp[s.id][i]===e.v?'checked':''} data-q="${i}" data-v="${e.v}"><label for="q${i}v${e.v}"><div class="emoji-wrapper bg-gray-50"><div class="text-3xl">${e.i}</div></div><div class="emoji-text text-[10px] md:text-xs text-gray-500 h-8">${e.l}</div></label></div>`).join('')}</div></div>`).join('')}
+      <div class="flex justify-between mt-8"><button id="auB" class="btn-bounce bg-white font-bold py-3 px-8 rounded-full border-2 ${A.sec?'':'invisible'}"><i class="fas fa-arrow-left mr-2"></i>Kembali</button><button id="auNx" class="btn-bounce bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold py-3 px-10 rounded-full shadow-lg">${A.sec===3?'Lihat Keputusan':'Seterusnya'} <i class="fas fa-arrow-right ml-2"></i></button></div>`;
+      $$('input[data-q]',r).forEach(i=>i.onchange=()=>{ A.resp[s.id][+i.dataset.q]=+i.dataset.v; });
+      $('#auB',r).onclick=()=>{ A.sec--; render(); };
+      $('#auNx',r).onclick=()=>{ if(A.resp[s.id].includes(0)) return alert('Sila jawab semua soalan dalam bahagian ini.'); if(A.sec<3){A.sec++;render();} else { A.step='result'; render(); } };
+    } else if(A.step==='result'){ if(!A.counted){ A.counted=true; Stats.bump(['audits']); }
+      for(let i=0;i<50;i++){ const c=document.createElement('div'); c.className='confetti'; c.style.left=Math.random()*100+'vw'; c.style.animationDuration=(Math.random()*3+2)+'s'; c.style.background=['#ff4d4d','#ff9933','#ffcc00','#3399ff','#33cc33'][i%5]; document.body.appendChild(c); setTimeout(()=>c.remove(),5000); }
+      let total=0; const cards=quizData.map((s,i)=>{ const sc=A.resp[s.id].reduce((a,b)=>a+b,0); total+=sc;
+        const it= sc>=41?{t:'Sangat Penuh',c:'#10b981',b:'bg-green-200 text-green-800'}: sc>=31?{t:'Stabil',c:'#3b82f6',b:'bg-blue-200 text-blue-800'}: sc>=21?{t:'Perlu Perhatian',c:'#f59e0b',b:'bg-yellow-200 text-yellow-800'}:{t:'Risiko Tinggi',c:'#ef4444',b:'bg-red-200 text-red-800'};
+        return `<div class="bg-white/70 p-6 rounded-3xl shadow-lg pop-in" style="animation-delay:${i*.1}s"><div class="text-center font-bold text-xl text-${s.color}-500 mb-4"><i class="fas ${s.icon}"></i> ${s.short}</div>
+          <div class="tank-container mb-4"><div class="tank-liquid" data-h="${sc/50*100}" style="height:0;background:${it.c}"></div></div>
+          <div class="text-center"><span class="text-3xl font-extrabold">${sc}<span class="text-lg text-gray-400">/50</span></span><div class="mt-2 ${it.b} text-xs font-bold px-3 py-1 rounded-full">${it.t}</div></div>
+          <ul class="text-sm space-y-2 mt-4">${[0,3,8].map(k=>`<li class="bg-white p-2 rounded-lg border"><i class="fas fa-check-circle text-green-500"></i> ${actionPlans[s.id][k]}</li>`).join('')}</ul></div>`; }).join('');
+      r.innerHTML=`<div class="text-center mb-10 fade-in"><div class="inline-block bg-green-100 text-green-600 px-6 py-2 rounded-full font-bold text-sm mb-3">⭐ AUDIT SELESAI ⭐</div><h2 class="text-4xl font-extrabold text-gray-800 mb-2">Laporan Prestasi Tangki</h2><p class="text-xl text-gray-600">${A.name?`Tahniah <b class="text-purple-600">${esc(A.name)}</b>! `:''}Ini status bateri kehidupan anda.</p></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">${cards}</div>
+      <div class="bg-white/80 p-6 rounded-3xl mb-8 shadow-xl"><div class="flex flex-col md:flex-row justify-between items-center mb-4 border-b pb-4"><div><h3 class="text-2xl font-bold">Jumlah Keseluruhan</h3><p class="text-sm text-gray-500">Min: 40 | Maks: 200</p></div><div class="text-4xl font-extrabold text-indigo-700 bg-indigo-100 px-6 py-3 rounded-2xl">${total} / 200</div></div>
+      <p class="text-sm"><b class="text-red-500">⚠️ Kitaran bahaya:</b> Mental fatigue → Emotional depletion → Behavioral withdrawal → <b>Burnout kronik</b>. Tangki fizikal penuh <b>tidak menjamin</b> tangki mental & emosi penuh.</p>
+      ${total<120?'<p class="mt-3 bg-pink-50 border border-pink-200 p-3 rounded-xl text-sm">Skor anda agak rendah. Pertimbangkan <a href="#/saringan" class="font-bold text-pink-700 underline">Are You OK? Jom Mulakan Saringan</a> untuk semakan lanjut.</p>':''}</div>
+      <div class="text-center"><button id="auAP" class="btn-bounce bg-gradient-to-r from-green-400 to-green-600 text-white font-bold py-4 px-10 rounded-full shadow-xl text-xl">Jom Bina Pelan Tindakan <i class="fas fa-clipboard-list ml-2"></i></button></div>`;
+      setTimeout(()=>$$('.tank-liquid',r).forEach(e=>e.style.height=e.dataset.h+'%'),300);
+      $('#auAP',r).onclick=()=>{ A.step='plan'; render(); };
+    } else if(A.step==='plan'){ r.innerHTML=`<div class="text-center mb-8 fade-in"><span class="text-5xl block mb-3">🍄</span><h2 class="text-4xl font-extrabold mb-2">Kedai Power-Up Anda</h2><p class="text-lg text-gray-600">Pilih tindakan yang anda <b>MAHU</b> dan <b>MAMPU</b> lakukan minggu ini.</p></div>
+      <div class="grid md:grid-cols-2 gap-6">${quizData.map(s=>`<div class="bg-${s.color}-50 p-6 rounded-3xl border-2 border-${s.color}-200"><h3 class="text-2xl font-extrabold text-${s.color}-600 mb-4"><i class="fas ${s.icon}"></i> Power-up ${s.short}</h3><div class="space-y-2">${actionPlans[s.id].map(it=>`<label class="flex items-center gap-3 p-3 bg-white/70 rounded-xl cursor-pointer"><input type="checkbox" class="w-5 h-5"><span class="text-sm font-semibold">${it}</span></label>`).join('')}</div></div>`).join('')}</div>
+      <div class="text-center mt-10 bg-pink-50 p-6 rounded-3xl border-2 border-pink-200"><h3 class="text-2xl font-bold text-pink-700 mb-3">Perlukan kuasa tambahan?</h3><button id="auSC" class="btn-bounce bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold py-4 px-10 rounded-full shadow-lg text-xl">Senjata Rahsia: Self-Compassion <i class="fas fa-magic ml-2"></i></button></div>`;
+      $('#auSC',r).onclick=()=>{ A.step='compassion'; render(); };
+    } else if(A.step==='compassion'){ r.innerHTML=`<h2 class="text-4xl font-extrabold text-center mb-6 text-pink-600 fade-in">💖 Kuasa Self-Compassion</h2>
+      <div class="bg-white/90 p-6 rounded-3xl mb-8 shadow-lg"><p class="text-sm font-bold text-indigo-500 mb-3 uppercase">3 Komponen Utama (Kristin Neff):</p><ul class="space-y-2"><li><b>Self-kindness:</b> Bercakap lembut dengan diri sendiri.</li><li><b>Common humanity:</b> Sedar bahawa semua orang mengalami kesukaran.</li><li><b>Mindfulness:</b> Sedar perasaan sendiri tanpa menghakimi.</li></ul></div>
+      <h3 class="text-2xl font-bold mb-4 text-center">Transformasi Corak Fikiran</h3>
+      <div class="space-y-4 mb-10">${compassionExamples.map(c=>`<div class="bg-white/80 p-5 rounded-3xl border-l-8 border-pink-400 grid md:grid-cols-4 gap-4 items-center"><div class="font-extrabold text-center">${c.context}</div><div class="md:col-span-1 bg-red-50 p-4 rounded-2xl"><span class="text-xs font-bold text-red-500 block">👿 Suara Kritikan</span><i>"${c.bad}"</i></div><div class="md:col-span-2 bg-green-50 p-4 rounded-2xl"><span class="text-xs font-bold text-green-600 block">👼 Self-Compassion</span><b>"${c.good}"</b></div></div>`).join('')}</div>
+      <div class="bg-gradient-to-br from-purple-900 to-blue-900 text-white p-8 rounded-3xl text-center mb-8"><h2 class="text-2xl md:text-3xl font-bold italic">"Cara kita bercakap dengan diri sendiri akan menentukan sama ada kita sembuh... atau semakin luka."</h2></div>
+      <div class="text-center flex flex-col md:flex-row justify-center gap-4"><a href="#/menu" class="btn-bounce bg-white border-2 font-bold py-3 px-8 rounded-full">Menu Utama</a><a href="#/games" class="btn-bounce bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-bold py-3 px-8 rounded-full">Seterusnya: X-Break 🧠</a></div>`;
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  return { show(){ if(!A||A.step==='compassion') A=fresh(); render(); } };
+})();
+
+/* =====================================================================
+ ► Router
+===================================================================== */
+function route(){
+  closeGame();
+  const [view='menu', arg] = (location.hash.replace(/^#\/?/,'')||'menu').split('/');
+  const map={menu:'menu',games:'games',game:'game',saringan:'saringan',rujukan:'rujukan',audit:'audit',stats:'stats'};
+  const v=map[view]||'menu';
+  $$('.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+v));
+  if(v==='games') renderGamesGrid();
+  if(v==='game') openGame(arg);
+  if(v==='saringan') Saringan.show();
+  if(v==='rujukan') Rujukan.show();
+  if(v==='audit') Audit.show();
+  if(v==='stats') Stats.renderPage();
+  if(v!=='saringan'&&v!=='rujukan'&&v!=='audit') window.scrollTo({top:0,behavior:'smooth'});
+}
+window.addEventListener('hashchange', route);
+renderGamesGrid(); route(); Stats.init(); loadExtraGames();
+</script>
+</body>
+</html>
