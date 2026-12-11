@@ -847,6 +847,80 @@ const RegangGame = (() => {
   };
 })();
 
+/* ---------- 9. Pernafasan 4-7-8 ---------- */
+const Nafas478 = (() => {
+  const A=[30,40], B=[330,40], C=[180,300];           // segi tiga terbalik
+  const EDGE={inhale:[C,A], hold:[A,B], exhale:[B,C]};
+  const TXT={inhale:['Tarik nafas','perlahan melalui hidung'], hold:['Tahan','tahan nafas dengan tenang'], exhale:['Hembus','perlahan melalui mulut, bunyi "whoosh"']};
+  let root, iv=0, alive=false, cycles=4, scale=1, t0=0;
+  const lerp=(p,q,f)=>[p[0]+(q[0]-p[0])*f, p[1]+(q[1]-p[1])*f];
+  const ticks=(p,q,n)=>Array.from({length:n-1},(_,i)=>{ const [x,y]=lerp(p,q,(i+1)/n), dx=q[0]-p[0], dy=q[1]-p[1], L=Math.hypot(dx,dy), nx=-dy/L*6, ny=dx/L*6; return `<line x1="${x-nx}" y1="${y-ny}" x2="${x+nx}" y2="${y+ny}" stroke="#d1fae5" stroke-opacity=".5" stroke-width="2"/>`; }).join('');
+  function svg(){ return `<svg viewBox="0 0 360 330" style="width:100%;max-width:400px;display:block;margin:0 auto">
+    <defs>
+      <clipPath id="nfNoseClip"><path d="M168 78 Q180 66 192 78 L194 130 Q214 140 220 156 Q224 172 206 174 L154 174 Q136 172 140 156 Q146 140 166 130 Z"/></clipPath>
+      <clipPath id="nfMouthClip"><ellipse cx="180" cy="208" rx="17" ry="15"/></clipPath>
+    </defs>
+    <polygon points="${A} ${B} ${C}" fill="none" stroke="#ecfdf5" stroke-width="5" stroke-linejoin="round"/>
+    ${ticks(C,A,4)}${ticks(A,B,7)}${ticks(B,C,8)}
+    <polyline id="nfTrail" points="" fill="none" stroke="#7dd3fc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="180" y="26" text-anchor="middle" fill="#ecfdf5" font-size="15" font-weight="600">tahan · <tspan id="nfLh">7</tspan> saat</text>
+    <text transform="translate(78 190) rotate(60)" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="600">tarik · <tspan id="nfLi">4</tspan> saat</text>
+    <text transform="translate(282 190) rotate(-60)" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="600">hembus · <tspan id="nfLe">8</tspan> saat</text>
+    <!-- hidung -->
+    <g clip-path="url(#nfNoseClip)"><rect id="nfNoseFill" x="130" y="174" width="100" height="0" fill="#7fb5d5"/></g>
+    <path d="M168 78 Q180 66 192 78 L194 130 Q214 140 220 156 Q224 172 206 174 L154 174 Q136 172 140 156 Q146 140 166 130 Z" fill="none" stroke="#ecfdf5" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="175" y1="88" x2="174" y2="128" stroke="#ecfdf5" stroke-width="2"/><line x1="185" y1="88" x2="186" y2="128" stroke="#ecfdf5" stroke-width="2"/>
+    <ellipse cx="164" cy="160" rx="9" ry="5" transform="rotate(-20 164 160)" fill="#1f3b33" stroke="#ecfdf5" stroke-width="2"/>
+    <ellipse cx="196" cy="160" rx="9" ry="5" transform="rotate(20 196 160)" fill="#1f3b33" stroke="#ecfdf5" stroke-width="2"/>
+    <!-- mulut: tertutup / bulat semasa hembus -->
+    <path id="nfMouthClosed" d="M160 206 Q180 214 200 206" fill="none" stroke="#ecfdf5" stroke-width="3" stroke-linecap="round"/>
+    <g id="nfMouthO" style="display:none"><g clip-path="url(#nfMouthClip)"><rect id="nfMouthFill" x="160" y="193" width="40" height="30" fill="#7fb5d5"/></g><ellipse cx="180" cy="208" rx="17" ry="15" fill="none" stroke="#ecfdf5" stroke-width="3"/></g>
+    <circle id="nfDot" r="9" fill="#ecfdf5" stroke="#1f3b33" stroke-width="3" style="filter:drop-shadow(0 0 8px #e0f2fe)"/>
+  </svg>`; }
+  const dur=()=>({inhale:4*scale, hold:7*scale, exhale:8*scale});
+  function frame(){ if(!alive) return; const d=dur(), cyc=d.inhale+d.hold+d.exhale, el=(performance.now()-t0)/1000;
+    const n=Math.floor(el/cyc); if(n>=cycles){ clearInterval(iv); return finish(); }
+    let e=el-n*cyc, ph='inhale'; if(e>=d.inhale){ e-=d.inhale; ph='hold'; if(e>=d.hold){ e-=d.hold; ph='exhale'; } }
+    const f=Math.min(1,e/d[ph]), [p,q]=EDGE[ph], pos=lerp(p,q,f), dot=$('#nfDot',root);
+    dot.setAttribute('cx',pos[0]); dot.setAttribute('cy',pos[1]);
+    const path= ph==='inhale'?[C,pos]: ph==='hold'?[C,A,pos]:[C,A,B,pos];
+    $('#nfTrail',root).setAttribute('points',path.map(x=>x.join(',')).join(' '));
+    const lvl= ph==='inhale'?f: ph==='hold'?1: 1-f;                     // aras udara 0..1
+    const nf=$('#nfNoseFill',root), nh=lvl*100; nf.setAttribute('y',174-nh); nf.setAttribute('height',nh);
+    const o=$('#nfMouthO',root), c=$('#nfMouthClosed',root); o.style.display= ph==='exhale'?'':'none'; c.style.display= ph==='exhale'?'none':'';
+    const mf=$('#nfMouthFill',root), mh=(1-f)*30; mf.setAttribute('y',223-mh); mf.setAttribute('height',mh);
+    const left=Math.ceil(d[ph]-e);
+    $('#nfPh',root).textContent=TXT[ph][0]; $('#nfNum',root).textContent=left; $('#nfSub',root).textContent=TXT[ph][1];
+    $('#nfCyc',root).textContent=`Kitaran ${n+1}/${cycles}`; }
+  function start(){ $('#nfCtl',root).classList.add('hidden'); $('#nfLive',root).classList.remove('hidden');
+    $('#nfLi',root).textContent=4*scale; $('#nfLh',root).textContent=7*scale; $('#nfLe',root).textContent=8*scale;
+    t0=performance.now(); clearInterval(iv); iv=setInterval(frame,40); frame(); }
+  function finish(){ $('#nfPh',root).textContent='Selesai 🌿'; $('#nfNum',root).textContent=''; $('#nfSub',root).textContent='Bernafas seperti biasa. Perhatikan rasa tenang dalam badan.';
+    $('#nfCyc',root).textContent=''; $('#nfMouthO',root).style.display='none'; $('#nfMouthClosed',root).style.display='';
+    $('#nfCtl',root).classList.remove('hidden'); $('#nfGo',root).textContent='Ulang'; }
+  return {
+    mount(el){ root=el; alive=true; scale=1;
+      el.innerHTML=`<div class="rounded-3xl p-5 md:p-8 text-white max-w-xl mx-auto" style="background:#1f3b33">
+        <h2 class="text-3xl md:text-4xl font-extrabold mb-1">Pernafasan 4-7-8</h2>
+        <p class="text-xs tracking-widest uppercase text-emerald-100 mb-4">Tarik 4 · Tahan 7 · Hembus 8</p>
+        ${svg()}
+        <div id="nfLive" class="hidden mt-2"><div id="nfPh" class="text-4xl font-extrabold">Tarik nafas</div><div id="nfNum" class="text-5xl font-extrabold my-1"></div><div id="nfSub" class="text-emerald-100"></div><div id="nfCyc" class="text-xs text-emerald-200 mt-2"></div></div>
+        <div id="nfCtl" class="mt-4">
+          <p class="text-sm text-emerald-100 mb-3">Tarik nafas melalui <b>hidung</b>, tahan, kemudian hembus perlahan melalui <b>mulut</b>. ${cycles} kitaran (±1¼ minit).</p>
+          <div class="flex justify-center gap-2 mb-4 text-sm">
+            <button data-sc="1" class="nfSc bg-white text-emerald-900 font-bold px-4 py-1 rounded-full">Biasa (4-7-8)</button>
+            <button data-sc="0.5" class="nfSc bg-white/20 font-bold px-4 py-1 rounded-full">Permulaan (2-3½-4)</button></div>
+          <button id="nfGo" class="btn-bounce bg-sky-300 text-emerald-950 font-extrabold py-3 px-12 rounded-full text-lg">Mula</button>
+          <p class="text-xs text-emerald-200 mt-3">Jika rasa pening, berhenti dan bernafas seperti biasa. Rentak Permulaan sesuai jika tahan 7 saat terasa sukar.</p></div>
+      </div>`;
+      $$('.nfSc',el).forEach(b=>b.onclick=()=>{ scale=+b.dataset.sc; $$('.nfSc',el).forEach(x=>x.className='nfSc font-bold px-4 py-1 rounded-full '+(x===b?'bg-white text-emerald-900':'bg-white/20')); });
+      $('#nfGo',el).onclick=start;
+      const d=$('#nfDot',el); d.setAttribute('cx',C[0]); d.setAttribute('cy',C[1]);
+    },
+    unmount(){ alive=false; clearInterval(iv); }
+  };
+})();
+
 /* =====================================================================
  ► GAMES — DAFTAR PERMAINAN (tambah game baru di sini)
    type:'builtin' → modul dalam fail ini
@@ -863,6 +937,7 @@ const RegangGame = (() => {
 ===================================================================== */
 const GAMES = [
   { id:'tenang',  title:'Tenang 1 Minit',        emoji:'🌬️', tag:'Pernafasan', color:'cyan',   desc:'Pernafasan kotak 4-4-4-4 untuk tenangkan minda dengan segera.', type:'builtin', module:BreathingGame, free:true },
+  { id:'nafas478', title:'Pernafasan 4-7-8',     emoji:'🫁', tag:'Pernafasan', color:'emerald', desc:'Tarik 4 saat, tahan 7, hembus 8 melalui mulut. Teknik menenangkan sebelum tugasan atau tidur.', type:'builtin', module:Nafas478, free:true },
   { id:'mata',    title:'Rehat Mata 20-20-20',   emoji:'👀', tag:'Mata', color:'sky', desc:'Ikut titik, kelip mata dan pandang jauh. ±1½ minit untuk mata yang penat menghadap skrin.', type:'builtin', module:MataGame, free:true },
   { id:'regang',  title:'Regang Meja',           emoji:'🙆', tag:'Kamera AI / Masa', color:'emerald', desc:'6 regangan ringan di kerusi. Kamera AI mengesahkan pose anda, atau ikut masa sahaja.', type:'builtin', module:RegangGame, free:true },
   { id:'padan',   title:'Padan Minda',           emoji:'💚😊', tag:'Sentuh',     color:'rose',   desc:'Padankan simbol minda sihat. Kutip bintang dan kata-kata positif setiap tahap.', type:'builtin', module:PadanMinda, badge:'BARU' },
@@ -919,13 +994,13 @@ const XBreak = {
     const dots=Array.from({length:XBREAK.dailySessions},(_,i)=>`<span class="inline-block w-3 h-3 rounded-full mx-0.5 ${i<st.used?'bg-gray-300':'bg-green-500'}"></span>`).join('');
     return `<div class="max-w-2xl mx-auto mb-8 bg-white/85 rounded-2xl p-4 shadow-sm border border-blue-100 text-sm text-center">
       <div class="font-bold text-gray-700 mb-1">${dots} &nbsp; Baki sesi X-Break hari ini: <span class="text-blue-700">${left}/${XBREAK.dailySessions}</span></div>
-      <div class="text-gray-500">${act?'<b class="text-purple-700">Sesi sedang berjalan</b> — anda boleh tukar permainan dalam baki masa yang sama.':`Setiap sesi ${XBREAK.sessionMin} minit (boleh lanjut ${XBREAK.extendMin} minit sekali). <b>Tenang 1 Minit</b>, <b>Rehat Mata</b> dan <b>Regang Meja</b> tiada had.`}</div></div>`;
+      <div class="text-gray-500">${act?'<b class="text-purple-700">Sesi sedang berjalan</b> — anda boleh tukar permainan dalam baki masa yang sama.':`Setiap sesi ${XBREAK.sessionMin} minit (boleh lanjut ${XBREAK.extendMin} minit sekali). Aktiviti pernafasan, <b>Rehat Mata</b> dan <b>Regang Meja</b> tiada had.`}</div></div>`;
   }
 };
 
 function renderGamesGrid(){
   const locked = !XBreak.active() && XBreak.left()===0;
-  $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Tenang 1 Minit, Rehat Mata dan Regang Meja masih boleh digunakan.</span></div>`:'');
+  $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Aktiviti pernafasan, Rehat Mata dan Regang Meja masih boleh digunakan.</span></div>`:'');
   $('#gamesGrid').innerHTML = GAMES.map((g,i)=>{
     if(g.status==='soon') return `<div class="bg-gray-100/60 p-6 rounded-3xl border-2 border-dashed border-gray-300 text-center opacity-70 flex flex-col justify-center"><div class="text-4xl mb-3 grayscale">${g.emoji}</div><h3 class="text-sm font-bold text-gray-500 mb-2">${esc(g.title)}</h3><span class="text-xs bg-gray-200 text-gray-600 px-3 py-1 rounded-full font-bold w-max mx-auto">Akan Datang</span></div>`;
     const c=g.color||'blue', off=locked&&!g.free;
