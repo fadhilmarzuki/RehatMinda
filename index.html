@@ -885,10 +885,10 @@ const Nafas478 = (() => {
     dot.setAttribute('cx',pos[0]); dot.setAttribute('cy',pos[1]);
     const path= ph==='inhale'?[C,pos]: ph==='hold'?[C,A,pos]:[C,A,B,pos];
     $('#nfTrail',root).setAttribute('points',path.map(x=>x.join(',')).join(' '));
-    const lvl= ph==='inhale'?f: ph==='hold'?1: 1-f;                     // aras udara 0..1
+    const lvl= ph==='inhale'?f: ph==='hold'?1: Math.max(0,1-f*2);       // hidung kosong pada separuh pertama hembus
     const nf=$('#nfNoseFill',root), nh=lvl*100; nf.setAttribute('y',174-nh); nf.setAttribute('height',nh);
     const o=$('#nfMouthO',root), c=$('#nfMouthClosed',root); o.style.display= ph==='exhale'?'':'none'; c.style.display= ph==='exhale'?'none':'';
-    const mf=$('#nfMouthFill',root), mh=(1-f)*30; mf.setAttribute('y',223-mh); mf.setAttribute('height',mh);
+    const mf=$('#nfMouthFill',root), mh=(f<.5?1:Math.max(0,1-(f-.5)*2))*30; /* mulut susut selepas hidung kosong */ mf.setAttribute('y',223-mh); mf.setAttribute('height',mh);
     const left=Math.ceil(d[ph]-e);
     $('#nfPh',root).textContent=TXT[ph][0]; $('#nfNum',root).textContent=left; $('#nfSub',root).textContent=TXT[ph][1];
     $('#nfCyc',root).textContent=`Kitaran ${n+1}/${cycles}`; }
