@@ -48,11 +48,11 @@ service cloud.firestore {
     }
     match /myrehatminda_penilaian/{id} {
       allow create, update: if request.resource.data.size() < 30;
-      allow read: if isAdmin();
+      allow read, delete: if isAdmin();
     }
     match /myrehatminda_komen/{id} {
       allow create: if request.resource.data.teks is string && request.resource.data.teks.size() < 3000;
-      allow read: if isAdmin();
+      allow read, delete: if isAdmin();
     }
   }
 }
