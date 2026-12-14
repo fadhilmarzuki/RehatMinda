@@ -1603,7 +1603,7 @@ const Penilai = (() => {
     await d.collection(CONFIG.evalCollection).doc(P.id).set({...fields, nama:P.nama, jawatan:P.jawatan, peranti:device(), dikemaskini:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); }
   function chrome(){ const on=isPenilai(); $('#pnBar').classList.toggle('hidden',!on); $('#pnFab').classList.toggle('hidden',!on||!P?.nama); document.body.style.paddingTop=on?'34px':'';
     if(!on) return; const nd=P?Object.values(P.done||{}).filter(Boolean).length:0;
-    $('#pnBar').innerHTML=`<span>🧪 Mod Penilai${P?.nama?` · ${esc(P.nama)} · ${nd>=5?'✅ Penilaian lengkap':`${nd}/5 bahagian dihantar`}`:''}</span><span class="flex gap-3"><a href="#/nilai" class="underline">Borang Penilaian</a><button id="pnExit" class="underline">Keluar</button></span>`;
+    $('#pnBar').innerHTML=`<span>🧪 Mod Penilai${P?.nama?` · ${esc(P.nama)} · ${nd>=5?'✅ Penilaian lengkap':`${nd}/5 bahagian dihantar`}`:''}</span><span class="flex gap-3">${location.hash.startsWith('#/nilai')?'':'<a href="#/nilai" class="bg-white text-amber-800 px-3 py-0.5 rounded-full shadow-sm no-underline">📝 Kembali ke Penilaian</a>'}<button id="pnExit" class="underline">Keluar</button></span>`;
     $('#pnExit').onclick=()=>{ if(confirm('Keluar daripada Mod Penilai? Jawapan yang belum dihantar kekal dalam peranti ini.')){ lsSet('mrm_penilai','0'); chrome(); location.hash='#/menu'; } }; }
   function ctxLabel(){ const v=$('.view.active'); const h=v&&[...v.querySelectorAll('h1,h2,h3')].find(x=>x.offsetParent); return `${location.hash||'#/menu'}${h?' · '+h.textContent.trim().slice(0,60):''}`; }
   function openComment(){ const m=$('#pnModal'); const loc=ctxLabel(); let jenis='Cadangan';
@@ -1643,7 +1643,7 @@ const Penilai = (() => {
       valid:()=>Object.values(P.ulasan).some(v=>v.trim()), data:()=>({ulasan:P.ulasan})},
   };
   function render(){ const R=$('#nilaiRoot'); ensure(); chrome();
-    if(!P.nama){ R.innerHTML=`<div class="max-w-lg mx-auto text-center"><div class="text-6xl mb-3">🧪</div><h2 class="text-3xl font-extrabold text-amber-600 mb-2">Penilaian MyRehatMinda</h2>
+    if(!P.nama){ R.innerHTML=`<div class="max-w-lg mx-auto text-center"><div class="text-6xl mb-3">🧪</div><h2 class="text-3xl font-extrabold text-amber-600 mb-2">Ujian Beta MyRehatMinda</h2>
       <p class="text-gray-600 mb-6">Terima kasih kerana sudi menilai app ini. Penilaian mengambil masa ±20–30 minit dan boleh disambung kemudian pada peranti yang sama.</p>
       <div class="bg-white/85 rounded-3xl p-6 text-left shadow-sm space-y-4"><div><label class="lbl">Nama *</label><input id="pnN" class="inp"></div><div><label class="lbl">Jawatan / Gred / Tempat bertugas *</label><input id="pnJ" class="inp" placeholder="Cth: Pegawai Psikologi (Kaunseling) S44, JKN Kedah"></div>
       <p class="text-xs text-gray-500">Nama dan jawatan hanya digunakan oleh pembangun app untuk analisis penilaian dan menghubungi anda jika perlu penjelasan.</p>
@@ -1652,15 +1652,32 @@ const Penilai = (() => {
         push({}).catch(()=>{}); render(); };
       return; }
     if(section) return renderSection();
-    const keys=Object.keys(SECTIONS), nDone=keys.filter(k=>P.done[k]).length;
-    R.innerHTML=`<div class="max-w-2xl mx-auto"><div class="text-center mb-6"><h2 class="text-3xl font-extrabold text-amber-600 mb-1">Borang Penilaian 🧪</h2><p class="text-gray-600">Penilai: <b>${esc(P.nama)}</b> · ${esc(P.jawatan)}</p>
-      <div class="w-full bg-white rounded-full h-3 mt-3"><div class="bg-amber-400 h-3 rounded-full" style="width:${nDone/keys.length*100}%"></div></div><p class="text-xs text-gray-500 mt-1">${nDone}/${keys.length} bahagian dihantar</p></div>
-      <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 text-sm mb-5"><b>Cara menilai:</b> Mula dengan <b>Bahagian A</b> sambil mencuba app. Bila-bila masa anda nampak sesuatu, tekan butang <b class="text-amber-600"><i class="fas fa-comment-dots"></i> Komen</b> di bucu bawah skrin. Lokasi skrin direkod secara automatik. Kuota X-Break tidak dikenakan dalam Mod Penilai.</div>
-      ${keys.map(k=>{ const S=SECTIONS[k]; return `<div class="card-tile p-5 mb-3 flex items-center gap-4 border-2 ${P.done[k]?'border-green-300':'border-amber-100'}" data-sec="${k}">
-        <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl ${P.done[k]?'bg-green-500':'bg-amber-400'} text-white"><i class="fas ${P.done[k]?'fa-check':S.ic}"></i></div>
-        <div class="flex-1"><div class="font-extrabold">${S.t}</div><div class="text-xs text-gray-500">${P.done[k]?'Telah dihantar · ketik untuk kemas kini':'Belum dihantar'}</div></div><i class="fas fa-chevron-right text-gray-400"></i></div>`; }).join('')}
-      <div class="text-center mt-6"><a href="#/menu" class="inline-block bg-white border-2 border-amber-300 text-amber-700 font-bold py-3 px-8 rounded-full"><i class="fas fa-mobile-screen"></i> Buka app untuk dicuba</a></div>
+    const keys=Object.keys(SECTIONS), nDone=keys.filter(k=>P.done[k]).length, tried=!!P.tried||nDone>0;
+    const feat=[['💬','Are You OK? Jom Mulakan Saringan','Saringan minda (Whooley, GAD-2, PHQ-9, GAD-7), boleh tanpa nama, dengan nasihat ikut tahap & panel krisis.'],
+      ['📝','Borang Rujukan Kendiri','Dijana daripada keputusan saringan untuk dirujuk kepada Unit Psikologi Kaunseling (cetak / PDF).'],
+      ['🔋','Audit Tangki Tenaga','Ukur tenaga Fizikal, Mental, Emosi & Tingkah Laku, kemudian bina pelan tindakan & self-compassion.'],
+      ['🎮','X-Break','Permainan minda, latihan pernafasan, Rehat Mata, Regang Meja dan video senaman. Sesi bermain dihadkan 5 minit.']];
+    R.innerHTML=`<div class="max-w-2xl mx-auto"><div class="text-center mb-6"><h2 class="text-3xl font-extrabold text-amber-600 mb-1">Ujian Beta MyRehatMinda 🧪</h2><p class="text-gray-600">Penilai: <b>${esc(P.nama)}</b> · ${esc(P.jawatan)}</p>
+      <div class="w-full bg-white rounded-full h-3 mt-3"><div class="bg-amber-400 h-3 rounded-full" style="width:${nDone/keys.length*100}%"></div></div><p class="text-xs text-gray-500 mt-1">${nDone}/${keys.length} bahagian penilaian dihantar</p></div>
+
+      <div class="bg-white/90 rounded-3xl p-5 mb-5 shadow-sm border-2 ${tried?'border-green-200':'border-amber-300'}">
+        <div class="flex items-center gap-3 mb-3"><span class="w-9 h-9 rounded-full ${tried?'bg-green-500':'bg-amber-500'} text-white font-extrabold flex items-center justify-center">${tried?'✓':'1'}</span><h3 class="text-xl font-extrabold">Kenali & cuba app dahulu</h3></div>
+        <p class="text-sm text-gray-700 mb-3"><b>MyRehatMinda</b> ialah app kesejahteraan minda untuk warga JKN Kedah. Staf boleh berehat sekejap (X-Break), menilai tahap kesihatan mental sendiri dan mendapatkan sokongan bila perlu. App ini mempunyai 4 bahagian utama:</p>
+        <div class="grid sm:grid-cols-2 gap-2 mb-4">${feat.map(f=>`<div class="bg-amber-50 rounded-2xl p-3"><div class="font-bold text-sm">${f[0]} ${f[1]}</div><div class="text-xs text-gray-600">${f[2]}</div></div>`).join('')}</div>
+        <details class="mb-4 text-sm"><summary class="font-bold text-amber-700 cursor-pointer">Senarai perkara untuk dicuba (${PN.tugasan.length})</summary><ol class="list-decimal list-inside mt-2 space-y-1 text-gray-700">${PN.tugasan.map(t=>`<li>${t[1]}</li>`).join('')}</ol></details>
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 rounded-r-xl p-3 text-xs text-yellow-900 mb-4">Semasa mencuba, tekan butang kuning <b><i class="fas fa-comment-dots"></i> Komen</b> di bucu bawah skrin bila-bila masa untuk mencatat pepijat atau cadangan. Bila selesai, tekan <b>📝 Kembali ke Penilaian</b> di bar kuning atas.</div>
+        <a href="#/menu" id="pnTry" class="block text-center bg-gradient-to-r from-amber-500 to-orange-500 text-white font-extrabold py-4 rounded-full shadow-lg text-lg"><i class="fas fa-mobile-screen mr-2"></i>${tried?'Buka app semula':'Buka & Cuba App Sekarang'}</a>
+      </div>
+
+      <div class="bg-white/90 rounded-3xl p-5 shadow-sm border-2 border-amber-100 ${tried?'':'opacity-60'}">
+        <div class="flex items-center gap-3 mb-1"><span class="w-9 h-9 rounded-full ${nDone===keys.length?'bg-green-500':'bg-amber-500'} text-white font-extrabold flex items-center justify-center">${nDone===keys.length?'✓':'2'}</span><h3 class="text-xl font-extrabold">Isi penilaian</h3></div>
+        <p class="text-xs text-gray-500 mb-3">${tried?'Setiap bahagian dihantar berasingan dan boleh dikemas kini.':'<i class="fas fa-lock"></i> Dibuka selepas anda mencuba app (Langkah 1).'}</p>
+        ${keys.map(k=>{ const S=SECTIONS[k]; return `<div class="card-tile p-4 mb-2 flex items-center gap-4 border-2 ${P.done[k]?'border-green-300':'border-amber-100'} ${tried?'':'pointer-events-none'}" data-sec="${k}">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-lg ${P.done[k]?'bg-green-500':'bg-amber-400'} text-white"><i class="fas ${P.done[k]?'fa-check':S.ic}"></i></div>
+          <div class="flex-1"><div class="font-extrabold">${S.t}</div><div class="text-xs text-gray-500">${P.done[k]?'Telah dihantar · ketik untuk kemas kini':'Belum dihantar'}</div></div><i class="fas fa-chevron-right text-gray-400"></i></div>`; }).join('')}
+      </div>
       ${nDone===keys.length?'<div class="mt-6 bg-green-50 border-2 border-green-300 rounded-2xl p-5 text-center"><div class="text-4xl">🙏</div><b>Terima kasih! Semua bahagian telah dihantar.</b><br><span class="text-sm">Anda masih boleh menghantar komen tambahan menggunakan butang Komen.</span></div>':''}</div>`;
+    $('#pnTry',R).onclick=()=>{ P.tried=true; save(); };
     $$('[data-sec]',R).forEach(c=>c.onclick=()=>{ section=c.dataset.sec; render(); window.scrollTo(0,0); }); }
   function renderSection(){ const R=$('#nilaiRoot'), S=SECTIONS[section];
     R.innerHTML=`<div class="max-w-2xl mx-auto"><button id="pnBack" class="text-gray-500 font-bold text-sm mb-3"><i class="fas fa-arrow-left"></i> Senarai bahagian</button>
