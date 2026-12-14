@@ -164,6 +164,7 @@ body{font-family:'Fredoka',sans-serif;min-height:100vh;overflow-x:hidden}
     <h2 class="text-4xl md:text-5xl font-extrabold text-blue-700 mb-2">X-Break: Gim Minda 🧠</h2>
     <p class="text-lg text-gray-600">Pilih satu. Beberapa minit sahaja sudah cukup untuk segarkan minda.</p>
   </div>
+  <div id="videoSection"></div>
   <div id="gamesBanner"></div>
   <div id="gamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10"></div>
   <div class="text-center"><a href="#/menu" class="text-gray-500 font-bold hover:text-gray-800"><i class="fas fa-home"></i> Menu Utama</a></div>
@@ -1026,6 +1027,35 @@ function renderGamesGrid(){
   }).join('') + `<div class="col-span-full mt-4">${HELP_HTML}</div>`;
 }
 
+
+/* =====================================================================
+ ► VIDEO SENAMAN — tambah video di sini (id = kod YouTube selepas v= atau youtu.be/)
+   kategori: 'xbreak' (berdiri) | 'chairobik' (duduk di kerusi). Tiada had kuota & timer.
+===================================================================== */
+const VIDEOS = [
+  { id:'PkSvHRqujrk', kat:'xbreak',    title:'Pekan Danok',        sumber:'JKN Kedah' },
+  { id:'gw-YV8Is5gA', kat:'xbreak',    title:'Oh!...Oh!...Oh!',    sumber:'JKN Kedah' },
+  { id:'2OAp4qqEIv4', kat:'chairobik', title:'Seperti Mati Lampu', sumber:'JKN Kedah' },
+  { id:'QRRmeQLRJgQ', kat:'chairobik', title:'X-Break',            sumber:'JKN Pulau Pinang' },
+];
+const VKAT = { xbreak:{t:'X-Break',lbl:'Berdiri',ic:'🕺',c:'orange'}, chairobik:{t:'Chairobik',lbl:'Duduk di kerusi',ic:'🪑',c:'violet'} };
+function renderVideos(){
+  $('#videoSection').innerHTML = `<div class="mb-10"><h3 class="text-2xl font-extrabold text-orange-600 mb-1">🏃 Senaman di Pejabat</h3>
+    <p class="text-sm text-gray-600 mb-4">Ikut video bersama rakan sepejabat. Tiada had sesi.</p>
+    ${Object.entries(VKAT).map(([k,K])=>`<div class="mb-4"><div class="font-bold text-${K.c}-700 mb-2">${K.ic} ${K.t} <span class="text-xs font-normal text-gray-500">· ${K.lbl}</span></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${VIDEOS.filter(v=>v.kat===k).map(v=>`<a href="#/video/${v.id}" class="card-tile overflow-hidden block border-2 border-${K.c}-200">
+        <div class="relative" style="aspect-ratio:16/9;background:#000"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;opacity:.9">
+        <div class="absolute inset-0 flex items-center justify-center"><span class="bg-red-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg"><i class="fas fa-play ml-1"></i></span></div></div>
+        <div class="p-3"><div class="font-bold text-sm text-gray-800">${esc(v.title)}</div><div class="text-[11px] text-gray-500">${esc(v.sumber)}</div></div></a>`).join('')}</div></div>`).join('')}</div>`;
+}
+function openVideo(id){ const v=VIDEOS.find(x=>x.id===id), host=$('#gameHost'); if(!v){ host.innerHTML='<p class="py-10">Video tidak dijumpai.</p>'; return; }
+  const K=VKAT[v.kat]; Stats.bump(['videos','video_'+v.id],['videos']);
+  host.innerHTML=`<div class="max-w-3xl mx-auto"><div class="text-sm font-bold text-${K.c}-700 mb-1">${K.ic} ${K.t} · ${K.lbl}</div>
+    <h2 class="text-2xl md:text-3xl font-extrabold text-gray-800 mb-4">${esc(v.title)}</h2>
+    <div class="rounded-2xl overflow-hidden shadow-xl bg-black" style="aspect-ratio:16/9"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&playsinline=1" style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="flex flex-wrap justify-between items-center gap-2 mt-3 text-sm"><span class="text-gray-500">Sumber: ${esc(v.sumber)}</span>
+      <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" class="font-bold text-red-600"><i class="fab fa-youtube"></i> Buka di YouTube (jika video tidak dimainkan)</a></div>
+    <p class="text-xs text-gray-500 mt-3 bg-white/70 rounded-xl p-3">Bergerak mengikut keselesaan. Berhenti jika rasa sakit dada, pening atau sesak nafas.</p></div>`; }
 let activeGame=null;
 function openGame(id){
   const g=GAMES.find(x=>x.id===id && x.status!=='soon');
@@ -1034,7 +1064,7 @@ function openGame(id){
     if(!XBreak.begin()){ location.replace('#/games'); return; }
     XBreak.startClock(()=>timeUp(g));
   }
-  Stats.bump(['games','game_'+g.id]);
+  Stats.bump(['games','game_'+g.id],['games']);
   if(g.type==='link'){
     if(g.open==='tab'){ window.open(g.url,'_blank'); location.hash='#/games'; return; }
     host.innerHTML=`<h2 class="text-2xl font-extrabold text-${g.color||'blue'}-600 mb-3">${g.emoji} ${esc(g.title)}</h2>
@@ -1116,13 +1146,14 @@ const Stats = {
       const days=q.docs.map(d=>({date:d.id,...d.data()})).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,60);
       const n=v=>(v||0).toLocaleString('ms-MY');
       const tile=(lbl,v,c)=>`<div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-${c}-100"><div class="text-3xl font-extrabold text-${c}-600">${n(v)}</div><div class="text-xs font-bold text-gray-500 uppercase">${lbl}</div></div>`;
+      const vidRows=VIDEOS.map(v=>`<tr class="border-t"><td class="py-1 text-left">🎬 ${esc(v.title)}</td><td class="text-right font-bold">${n(g['video_'+v.id])}</td></tr>`).join('');
       const gameRows=GAMES.filter(x=>x.status!=='soon').map(x=>`<tr class="border-t"><td class="py-1 text-left">${x.emoji} ${esc(x.title)}</td><td class="text-right font-bold">${n(g['game_'+x.id])}</td></tr>`).join('');
       const dayRows=days.map(d=>`<tr class="border-t"><td class="py-1 text-left">${fmtDate(d.date)}</td><td class="text-center">${n(d.devices)}</td><td class="text-center">${n(d.visits)}</td><td class="text-center">${n(d.screenings)}</td><td class="text-center">${n(d.referrals)}</td><td class="text-center">${n(d.games)}</td></tr>`).join('');
       B.innerHTML=`<p class="mb-4 text-sm">Sejak <b>${fmtDate(CONFIG.launchDate)}</b> hingga <b>${fmtDate(todayKL())}</b></p>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">${tile('Pengguna (peranti unik)',g.devices,'purple')}${tile('Lawatan',g.visits,'blue')}${tile('Saringan selesai',g.screenings,'pink')}${tile('… tanpa nama',g.screenAnon,'rose')}
-        ${tile('Borang rujukan dijana',g.referrals,'teal')}${tile('Audit tangki',g.audits,'orange')}${tile('Sesi permainan',g.games,'green')}</div>
+        ${tile('Borang rujukan dijana',g.referrals,'teal')}${tile('Audit tangki',g.audits,'orange')}${tile('Sesi permainan',g.games,'green')}${tile('Video senaman ditonton',g.videos,'orange')}</div>
         <div class="grid md:grid-cols-3 gap-6 text-sm">
-          <div class="bg-white rounded-2xl p-4 shadow-sm"><h3 class="font-bold mb-2 text-left">Sesi mengikut permainan</h3><table class="w-full">${gameRows}</table></div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm"><h3 class="font-bold mb-2 text-left">Sesi mengikut permainan</h3><table class="w-full">${gameRows}${vidRows}</table></div>
           <div class="bg-white rounded-2xl p-4 shadow-sm md:col-span-2 overflow-x-auto"><div class="flex justify-between items-center mb-2"><h3 class="font-bold">Harian (60 hari terkini)</h3><button id="stCsv" class="text-xs bg-purple-100 text-purple-700 font-bold px-3 py-1 rounded-full"><i class="fas fa-download"></i> CSV</button></div>
             <table class="w-full"><thead><tr class="text-xs text-gray-500"><th class="text-left">Tarikh</th><th>Pengguna</th><th>Lawatan</th><th>Saringan</th><th>Rujukan</th><th>Permainan</th></tr></thead><tbody>${dayRows||'<tr><td colspan="6" class="py-3">Tiada data lagi.</td></tr>'}</tbody></table></div></div>
         <p class="text-xs text-gray-400 mt-4">"Pengguna" dikira mengikut peranti/pelayar. Orang yang sama dengan telefon dan komputer dikira dua kali; pelayar yang dibersihkan dikira semula.</p>`;
@@ -1697,11 +1728,13 @@ const PenilaianAdmin = (() => {
 function route(){
   closeGame();
   const [view='menu', arg] = (location.hash.replace(/^#\/?/,'')||'menu').split('/');
-  const map={menu:'menu',games:'games',game:'game',saringan:'saringan',rujukan:'rujukan',audit:'audit',stats:'stats',nilai:'nilai',penilaian:'penilaian'};
+  const map={menu:'menu',games:'games',game:'game',saringan:'saringan',rujukan:'rujukan',audit:'audit',stats:'stats',nilai:'nilai',penilaian:'penilaian',video:'game'};
   const v=map[view]||'menu';
   $$('.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+v));
   if(v==='games') renderGamesGrid();
-  if(v==='game') openGame(arg);
+  if(v==='games') renderVideos();
+  if(view==='game') openGame(arg);
+  if(view==='video') openVideo(arg);
   if(v==='saringan') Saringan.show();
   if(v==='rujukan') Rujukan.show();
   if(v==='audit') Audit.show();

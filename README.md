@@ -24,6 +24,8 @@ X-Break dan kesejahteraan minda untuk warga JKN Kedah. Kandungan: gim minda, Sar
 - Had 3 sesi sehari.
 - Game yang ditanda `free: true`, seperti Tenang 1 Minit, tidak tertakluk kepada had ini.
 
+**Video senaman.** Tambah satu baris dalam `VIDEOS` di `index.html`, iaitu kod YouTube dan kategori `xbreak` atau `chairobik`.
+
 **Cara B: dalam kod.** Tambah satu objek dalam senarai `GAMES` di `index.html`, iaitu bahagian yang bertanda `► GAMES`.
 
 ## Kaunter pengguna (Firebase Firestore)
@@ -38,11 +40,11 @@ service cloud.firestore {
     }
     match /myrehatminda_stats/{doc} {
       allow read: if true;
-      allow create, update: if request.resource.data.size() < 40;
+      allow create, update: if request.resource.data.size() < 100;
     }
     match /myrehatminda_harian/{day} {
       allow read: if true;
-      allow create, update: if day.matches('^\\d{4}-\\d{2}-\\d{2}$') && request.resource.data.size() < 20;
+      allow create, update: if day.matches('^\\d{4}-\\d{2}-\\d{2}$') && request.resource.data.size() < 30;
     }
     match /myrehatminda_penilaian/{id} {
       allow create, update: if request.resource.data.size() < 30;
