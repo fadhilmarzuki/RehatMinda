@@ -110,6 +110,7 @@ body{font-family:'Fredoka',sans-serif;min-height:100vh;overflow-x:hidden}
   @page{size:A4;margin:8mm}
   body{background:#fff!important;padding:0!important}
   body.print-mode>*:not(#printRoot){display:none!important}
+  body.print-mode{padding-top:0!important}
   body.print-mode #printRoot{display:block!important}
   .bki .fill{color:#000}
 }
@@ -185,12 +186,17 @@ body{font-family:'Fredoka',sans-serif;min-height:100vh;overflow-x:hidden}
 
 <!-- ================= STATS ================= -->
 <section id="view-stats" class="view"><div id="statsRoot"></div></section>
+<section id="view-nilai" class="view"><div id="nilaiRoot"></div></section>
+<section id="view-penilaian" class="view"><div id="adminRoot"></div></section>
 
 </main>
 <p class="text-center text-xs text-gray-600 mt-6">© Unit NCD, Jabatan Kesihatan Negeri Kedah · MyRehatMinda bukan alat diagnosis.</p>
 
 <div id="xbPill" class="hidden"></div>
 <div id="xbOverlay" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"></div>
+<div id="pnBar" class="hidden fixed top-0 inset-x-0 z-30 bg-amber-400 text-amber-950 text-xs md:text-sm font-bold px-3 py-1.5 flex items-center justify-between gap-2 shadow"></div>
+<button id="pnFab" class="hidden fixed bottom-5 right-5 z-40 bg-amber-500 hover:bg-amber-600 text-white rounded-full shadow-2xl px-5 py-4 font-bold"><i class="fas fa-comment-dots mr-1"></i> Komen</button>
+<div id="pnModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end md:items-center justify-center p-3"></div>
 <div id="printRoot" class="bki"></div>
 
 <script>
@@ -216,6 +222,10 @@ const CONFIG = {
     apiKey: "AIza...", authDomain: "myrehatminda.firebaseapp.com",
     projectId: "myrehatminda", appId: "1:...:web:..."
   }, */
+  // Penilaian app (Mod Penilai): emel Google yang boleh membuka #/penilaian
+  adminEmails: ['ncdjkn.kdh@gmail.com'],
+  evalCollection: 'myrehatminda_penilaian',
+  commentCollection: 'myrehatminda_komen',
   statsCollection: 'myrehatminda_stats',   // dokumen 'global'
   dailyCollection: 'myrehatminda_harian',  // dokumen YYYY-MM-DD
   upsk: {
@@ -242,6 +252,8 @@ const nowStr = () => new Date().toLocaleString('ms-MY',{day:'2-digit',month:'2-d
 function loadScript(src){ return new Promise((res,rej)=>{ if($(`script[src="${src}"]`)) return res(); const s=document.createElement('script'); s.src=src; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Gagal muat '+src)); document.head.appendChild(s); }); }
 function lsGet(k){ try{return localStorage.getItem(k)}catch{return null} }
 function lsSet(k,v){ try{localStorage.setItem(k,v)}catch{} }
+const isPenilai = () => lsGet('mrm_penilai')==='1';
+(function(){ const q=new URLSearchParams(location.search); if(q.has('penilai')){ lsSet('mrm_penilai','1'); history.replaceState(null,'',location.pathname+'#/nilai'); } })();
 function ssGet(k){ try{return sessionStorage.getItem(k)}catch{return null} }
 function ssSet(k,v){ try{sessionStorage.setItem(k,v)}catch{} }
 
@@ -980,7 +992,7 @@ const XBreak = {
   // pulangkan true jika boleh main; mula sesi baru jika perlu
   begin(){ const st=this.load();
     if(st.end>Date.now()) return true;
-    if(st.used>=XBREAK.dailySessions) return false;
+    if(st.used>=XBREAK.dailySessions && !isPenilai()) return false;
     st.used++; st.end=Date.now()+XBREAK.sessionMin*60000; st.extended=false; this.save(st); return true; },
   extend(){ const st=this.load(); if(st.extended) return false; st.extended=true; st.end=Date.now()+XBREAK.extendMin*60000; this.save(st); return true; },
   finish(){ const st=this.load(); st.end=0; this.save(st); },
@@ -999,7 +1011,7 @@ const XBreak = {
 };
 
 function renderGamesGrid(){
-  const locked = !XBreak.active() && XBreak.left()===0;
+  const locked = !isPenilai() && !XBreak.active() && XBreak.left()===0;
   $('#gamesBanner').innerHTML = XBreak.banner() + (locked?`<div class="max-w-2xl mx-auto -mt-4 mb-8 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center"><div class="text-3xl mb-1">🌙</div><b>Kuota X-Break hari ini sudah habis.</b><br><span class="text-sm">Terima kasih kerana berehat dengan bijak. Jumpa esok! Aktiviti pernafasan, Rehat Mata dan Regang Meja masih boleh digunakan.</span></div>`:'');
   $('#gamesGrid').innerHTML = GAMES.map((g,i)=>{
     if(g.status==='soon') return `<div class="bg-gray-100/60 p-6 rounded-3xl border-2 border-dashed border-gray-300 text-center opacity-70 flex flex-col justify-center"><div class="text-4xl mb-3 grayscale">${g.emoji}</div><h3 class="text-sm font-bold text-gray-500 mb-2">${esc(g.title)}</h3><span class="text-xs bg-gray-200 text-gray-600 px-3 py-1 rounded-full font-bold w-max mx-auto">Akan Datang</span></div>`;
@@ -1070,6 +1082,7 @@ const Stats = {
     }catch(e){ console.warn('Stats:',e); this.renderCounter(null,true); }
   },
   async bump(globalFields=[], dailyFields=null){
+    if(isPenilai()) return; // penilai tidak dikira dalam statistik penggunaan
     if(!this.db){ if(CONFIG.firebase) this.queue.push([globalFields,dailyFields]); return; }
     const gi={}; globalFields.forEach(f=>gi[f]=this.inc(1));
     const di={}; (dailyFields??globalFields).forEach(f=>di[f]=this.inc(1));
@@ -1486,12 +1499,205 @@ const Audit=(()=>{
 })();
 
 /* =====================================================================
+ ► Penilaian — Mod Penilai (?penilai=1) & halaman admin (#/penilaian)
+   Tugasan · CVA (I-CVI/S-CVI) · FVA (I-FVI/S-FVI) · SKAMA (USM) · komen terapung
+===================================================================== */
+const PN = {
+  tugasan:[
+    ['t1','Buka menu utama dan fahami pilihan yang ada'],
+    ['t2','Buat saringan "Are You OK?" dalam mod Tanpa Nama'],
+    ['t3','Buat saringan dengan maklumat diri, kemudian cetak slip keputusan'],
+    ['t4','Jana dan cetak / simpan Borang Rujukan Kendiri (PDF)'],
+    ['t5','Lengkapkan Audit Tangki Tenaga hingga pelan tindakan & self-compassion'],
+    ['t6','Main sekurang-kurangnya 2 permainan X-Break'],
+    ['t7','Perhatikan timer X-Break 5 minit hingga tamat'],
+    ['t8','Cuba latihan pernafasan (Tenang 1 Minit / Pernafasan 4-7-8)'],
+    ['t9','Cuba Rehat Mata 20-20-20'],
+    ['t10','Cuba Regang Meja (dengan atau tanpa kamera)'],
+    ['t11','Cari talian bantuan (HEAL 15555) dalam app'],
+  ],
+  cva:[
+    ['c1','Saringan awal Whooley & GAD-2'],
+    ['c2','Saringan lanjutan PHQ-9 & GAD-7'],
+    ['c3','Nasihat mengikut tahap keterukan keputusan saringan'],
+    ['c4','Panel krisis (idea mencederakan diri) & talian bantuan'],
+    ['c5','Borang Rujukan Kendiri kepada Unit Psikologi Kaunseling'],
+    ['c6','Pilihan saringan Tanpa Nama'],
+    ['c7','Audit Tangki Tenaga & pelan tindakan (Kedai Power-Up)'],
+    ['c8','Kandungan Self-Compassion (transformasi corak fikiran)'],
+    ['c9','Latihan pernafasan (Tenang 1 Minit, Pernafasan 4-7-8)'],
+    ['c10','Rehat Mata 20-20-20'],
+    ['c11','Regang Meja'],
+    ['c12','Permainan kasual / kognitif (Padan Minda, Susun Cawan, Kucing, Tepuk Tangan, Gerak Isyarat)'],
+    ['c13','Gema Kebebasan (luahan emosi melalui suara)'],
+    ['c14','Ayat afirmasi positif dalam permainan'],
+    ['c15','Had sesi X-Break (5 minit, 3 sesi sehari)'],
+  ],
+  cvaScale:['Tidak relevan','Agak relevan','Relevan','Sangat relevan'],
+  fva:[
+    ['f1','Tujuan app jelas daripada menu utama'],
+    ['f2','Arahan di setiap bahagian mudah difahami'],
+    ['f3','Bahasa yang digunakan mudah difahami'],
+    ['f4','Soalan saringan jelas dan tidak mengelirukan'],
+    ['f5','Keputusan dan nasihat saringan mudah difahami'],
+    ['f6','Borang rujukan kendiri mudah diisi'],
+    ['f7','Saiz tulisan mudah dibaca'],
+    ['f8','Susun atur skrin kemas dan tidak bersesak'],
+    ['f9','Warna dan grafik sesuai serta menarik'],
+    ['f10','Ikon dan butang mudah dikenal pasti fungsinya'],
+    ['f11','Navigasi antara bahagian mudah'],
+    ['f12','Arahan permainan dan latihan jelas'],
+  ],
+  fvaScale:['Tidak jelas','Agak jelas','Jelas','Sangat jelas'],
+  skama:['Saya rasa saya ingin kerap menggunakan aplikasi mudah alih ini.','Saya rasa aplikasi mudah alih ini sesuatu yang rumit.','Saya rasa aplikasi mudah alih ini mudah untuk digunakan.','Saya memerlukan bantuan daripada orang lain untuk menggunakan aplikasi mudah alih ini.','Saya mendapati fungsi-fungsi dalam aplikasi mudah alih ini saling bersepadu (berhubungkait) dengan baik.','Saya rasa terdapat banyak kandungan di dalam aplikasi mudah alih ini yang tidak konsisten antara satu sama lain.','Saya membayangkan bahawa kebanyakan orang akan cepat belajar menggunakan aplikasi mudah alih ini.','Saya mendapati aplikasi mudah alih ini leceh untuk digunakan.','Saya berasa yakin menggunakan aplikasi mudah alih ini.','Saya perlu belajar terlalu banyak perkara sebelum boleh menggunakan aplikasi mudah alih ini.'],
+  skamaScore(a){ if(!a||a.length!==10||a.some(v=>!v)) return null; return a.reduce((t,v,i)=>t+(i%2===0?v-1:5-v),0)*2.5; },
+};
+const Penilai = (() => {
+  let P, section=null;
+  const load=()=>{ try{ return JSON.parse(lsGet('mrm_penilai_data')||'null'); }catch{ return null; } };
+  const save=()=>lsSet('mrm_penilai_data',JSON.stringify(P));
+  const db=async()=>{ for(let i=0;i<60&&!Stats.db;i++) await sleep(100); return Stats.db; };
+  const device=()=>`${/Mobi|Android|iPhone/i.test(navigator.userAgent)?'Telefon':'Komputer'} · ${innerWidth}×${innerHeight}`;
+  function ensure(){ P=load(); if(!P){ P={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),nama:'',jawatan:'',tugasan:{},cva:{},cvaK:{},fva:{},fvaK:{},skama:Array(10).fill(0),ulasan:{suka:'',baiki:'',cadang:''},done:{}}; save(); } return P; }
+  async function push(fields){ const d=await db(); if(!d) throw new Error('Tiada sambungan Firebase');
+    await d.collection(CONFIG.evalCollection).doc(P.id).set({...fields, nama:P.nama, jawatan:P.jawatan, peranti:device(), dikemaskini:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); }
+  function chrome(){ const on=isPenilai(); $('#pnBar').classList.toggle('hidden',!on); $('#pnFab').classList.toggle('hidden',!on||!P?.nama); document.body.style.paddingTop=on?'34px':'';
+    if(!on) return; $('#pnBar').innerHTML=`<span>🧪 Mod Penilai${P?.nama?` · ${esc(P.nama)}`:''}</span><span class="flex gap-3"><a href="#/nilai" class="underline">Borang Penilaian</a><button id="pnExit" class="underline">Keluar</button></span>`;
+    $('#pnExit').onclick=()=>{ if(confirm('Keluar daripada Mod Penilai? Jawapan yang belum dihantar kekal dalam peranti ini.')){ lsSet('mrm_penilai','0'); chrome(); location.hash='#/menu'; } }; }
+  function ctxLabel(){ const v=$('.view.active'); const h=v&&[...v.querySelectorAll('h1,h2,h3')].find(x=>x.offsetParent); return `${location.hash||'#/menu'}${h?' · '+h.textContent.trim().slice(0,60):''}`; }
+  function openComment(){ const m=$('#pnModal'); const loc=ctxLabel(); let jenis='Cadangan';
+    m.innerHTML=`<div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-2xl pop-in">
+      <div class="flex justify-between items-center mb-2"><h3 class="text-xl font-extrabold text-amber-600"><i class="fas fa-comment-dots"></i> Komen Penilai</h3><button id="pnX" class="text-gray-400 text-2xl leading-none">&times;</button></div>
+      <p class="text-xs text-gray-500 mb-3">Lokasi: <b>${esc(loc)}</b></p>
+      <div class="mb-3">${['Pepijat','Cadangan','Kandungan/Bahasa','Pujian'].map(j=>`<span class="chip ${j===jenis?'sel':''}" data-j="${j}">${j}</span>`).join('')}</div>
+      <textarea id="pnTxt" class="inp h-32" placeholder="Apa yang anda perhatikan? Apa cadangan penambahbaikan?"></textarea>
+      <button id="pnSend" class="w-full mt-3 bg-amber-500 text-white font-bold py-3 rounded-full">Hantar Komen</button><p id="pnMsg" class="text-sm text-center mt-2 h-5"></p></div>`;
+    m.classList.remove('hidden');
+    $('#pnX').onclick=()=>m.classList.add('hidden');
+    $$('[data-j]',m).forEach(c=>c.onclick=()=>{ jenis=c.dataset.j; $$('[data-j]',m).forEach(x=>x.classList.toggle('sel',x===c)); });
+    $('#pnSend').onclick=async()=>{ const t=$('#pnTxt').value.trim(); if(!t) return; const b=$('#pnSend'); b.disabled=true; b.textContent='Menghantar…';
+      try{ const d=await db(); await d.collection(CONFIG.commentCollection).add({penilaiId:P.id,nama:P.nama,jawatan:P.jawatan,jenis,teks:t.slice(0,2900),lokasi:loc,peranti:device(),masa:firebase.firestore.FieldValue.serverTimestamp()});
+        $('#pnMsg').innerHTML='<span class="text-green-600">✓ Terima kasih! Komen dihantar.</span>'; setTimeout(()=>m.classList.add('hidden'),1000);
+      }catch(e){ $('#pnMsg').innerHTML='<span class="text-red-500">Gagal menghantar. Semak internet dan cuba lagi.</span>'; b.disabled=false; b.textContent='Hantar Komen'; } }; }
+  const scaleTable=(items,scale,key,kKey)=>items.map(([id,txt],i)=>`<div class="bg-white/85 rounded-2xl p-4 mb-3 shadow-sm"><p class="font-bold mb-2 text-gray-800"><span class="text-amber-600">${i+1}.</span> ${txt}</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2">${scale.map((l,v)=>`<div class="opt ${P[key][id]===v+1?'sel':''}" data-s="${key}" data-id="${id}" data-v="${v+1}"><b>${v+1}</b><div class="text-xs">${l}</div></div>`).join('')}</div>
+      <input class="inp mt-2 text-sm" data-k="${kKey}" data-id="${id}" value="${esc(P[kKey][id]||'')}" placeholder="Ulasan / cadangan (pilihan)"></div>`).join('');
+  const SECTIONS={
+    tugasan:{t:'A. Tugasan Penggunaan',ic:'fa-list-check',d:'Cuba setiap tugasan dalam app (tekan "Buka app" di bawah), kemudian tandakan hasilnya.',
+      body:()=>PN.tugasan.map(([id,txt],i)=>`<div class="bg-white/85 rounded-2xl p-4 mb-3 shadow-sm"><p class="font-bold mb-2"><span class="text-amber-600">${i+1}.</span> ${txt}</p>
+        <div class="grid grid-cols-3 gap-2">${['Berjaya','Sukar','Gagal'].map(v=>`<div class="opt ${P.tugasan[id]?.s===v?'sel':''}" data-t="${id}" data-v="${v}">${v==='Berjaya'?'✅':v==='Sukar'?'⚠️':'❌'} ${v}</div>`).join('')}</div>
+        <input class="inp mt-2 text-sm" data-tk="${id}" value="${esc(P.tugasan[id]?.k||'')}" placeholder="Apa yang berlaku? (pilihan)"></div>`).join(''),
+      valid:()=>PN.tugasan.every(([id])=>P.tugasan[id]?.s), data:()=>({tugasan:P.tugasan})},
+    cva:{t:'B. Kesahan Kandungan (CVA)',ic:'fa-clipboard-check',d:'Nilai sejauh mana setiap kandungan <b>relevan</b> dengan objektif app: menyokong kesejahteraan mental staf JKN Kedah.',
+      body:()=>scaleTable(PN.cva,PN.cvaScale,'cva','cvaK'), valid:()=>PN.cva.every(([id])=>P.cva[id]), data:()=>({cva:P.cva,cvaKomen:P.cvaK})},
+    fva:{t:'C. Kesahan Muka (FVA)',ic:'fa-eye',d:'Nilai sejauh mana setiap aspek <b>jelas dan mudah difahami</b> dari sudut pengguna.',
+      body:()=>scaleTable(PN.fva,PN.fvaScale,'fva','fvaK'), valid:()=>PN.fva.every(([id])=>P.fva[id]), data:()=>({fva:P.fva,fvaKomen:P.fvaK})},
+    skama:{t:'D. Kebolehgunaan (SKAMA)',ic:'fa-mobile-screen',d:'Skala Kebolehgunaan Aplikasi Mudah Alih (SKAMA©). Tandakan jawapan yang paling sesuai.<br><span class="text-xs">1 = Sangat tidak bersetuju · 5 = Sangat bersetuju</span>',
+      body:()=>PN.skama.map((q,i)=>`<div class="bg-white/85 rounded-2xl p-4 mb-3 shadow-sm"><p class="font-bold mb-2"><span class="text-amber-600">${i+1}.</span> ${q}</p>
+        <div class="grid grid-cols-5 gap-2">${[1,2,3,4,5].map(v=>`<div class="opt ${P.skama[i]===v?'sel':''}" data-q="${i}" data-v="${v}"><b>${v}</b></div>`).join('')}</div>
+        <div class="flex justify-between text-[10px] text-gray-500 mt-1"><span>Sangat tidak bersetuju</span><span>Sangat bersetuju</span></div></div>`).join('')+'<p class="text-[11px] text-gray-500 text-center">SKAMA© Hakcipta Universiti Sains Malaysia Terpelihara (LY2018001684)</p>',
+      valid:()=>P.skama.every(Boolean), data:()=>({skama:P.skama,skamaSkor:PN.skamaScore(P.skama)})},
+    ulasan:{t:'E. Ulasan Keseluruhan',ic:'fa-pen',d:'Ulasan bebas anda.',
+      body:()=>[['suka','Apa yang paling anda suka tentang app ini?'],['baiki','Apa yang perlu ditambah baik?'],['cadang','Cadangan ciri atau kandungan baharu?']].map(([k,l])=>`<div class="mb-4"><label class="lbl">${l}</label><textarea class="inp h-24" data-u="${k}">${esc(P.ulasan[k])}</textarea></div>`).join(''),
+      valid:()=>Object.values(P.ulasan).some(v=>v.trim()), data:()=>({ulasan:P.ulasan})},
+  };
+  function render(){ const R=$('#nilaiRoot'); ensure(); chrome();
+    if(!P.nama){ R.innerHTML=`<div class="max-w-lg mx-auto text-center"><div class="text-6xl mb-3">🧪</div><h2 class="text-3xl font-extrabold text-amber-600 mb-2">Penilaian MyRehatMinda</h2>
+      <p class="text-gray-600 mb-6">Terima kasih kerana sudi menilai app ini. Penilaian mengambil masa ±20–30 minit dan boleh disambung kemudian pada peranti yang sama.</p>
+      <div class="bg-white/85 rounded-3xl p-6 text-left shadow-sm space-y-4"><div><label class="lbl">Nama *</label><input id="pnN" class="inp"></div><div><label class="lbl">Jawatan / Gred / Tempat bertugas *</label><input id="pnJ" class="inp" placeholder="Cth: Pegawai Psikologi (Kaunseling) S44, JKN Kedah"></div>
+      <p class="text-xs text-gray-500">Nama dan jawatan hanya digunakan oleh pembangun app untuk analisis penilaian dan menghubungi anda jika perlu penjelasan.</p>
+      <button id="pnStart" class="w-full bg-amber-500 text-white font-bold py-3 rounded-full">Mula Menilai</button></div></div>`;
+      $('#pnStart').onclick=()=>{ const n=$('#pnN').value.trim(), j=$('#pnJ').value.trim(); if(!n||!j) return alert('Sila isi nama dan jawatan.'); P.nama=n; P.jawatan=j; save();
+        push({}).catch(()=>{}); render(); };
+      return; }
+    if(section) return renderSection();
+    const keys=Object.keys(SECTIONS), nDone=keys.filter(k=>P.done[k]).length;
+    R.innerHTML=`<div class="max-w-2xl mx-auto"><div class="text-center mb-6"><h2 class="text-3xl font-extrabold text-amber-600 mb-1">Borang Penilaian 🧪</h2><p class="text-gray-600">Penilai: <b>${esc(P.nama)}</b> · ${esc(P.jawatan)}</p>
+      <div class="w-full bg-white rounded-full h-3 mt-3"><div class="bg-amber-400 h-3 rounded-full" style="width:${nDone/keys.length*100}%"></div></div><p class="text-xs text-gray-500 mt-1">${nDone}/${keys.length} bahagian dihantar</p></div>
+      <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 text-sm mb-5"><b>Cara menilai:</b> Mula dengan <b>Bahagian A</b> sambil mencuba app. Bila-bila masa anda nampak sesuatu, tekan butang <b class="text-amber-600"><i class="fas fa-comment-dots"></i> Komen</b> di bucu bawah skrin. Lokasi skrin direkod secara automatik. Kuota X-Break tidak dikenakan dalam Mod Penilai.</div>
+      ${keys.map(k=>{ const S=SECTIONS[k]; return `<div class="card-tile p-5 mb-3 flex items-center gap-4 border-2 ${P.done[k]?'border-green-300':'border-amber-100'}" data-sec="${k}">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl ${P.done[k]?'bg-green-500':'bg-amber-400'} text-white"><i class="fas ${P.done[k]?'fa-check':S.ic}"></i></div>
+        <div class="flex-1"><div class="font-extrabold">${S.t}</div><div class="text-xs text-gray-500">${P.done[k]?'Telah dihantar · ketik untuk kemas kini':'Belum dihantar'}</div></div><i class="fas fa-chevron-right text-gray-400"></i></div>`; }).join('')}
+      <div class="text-center mt-6"><a href="#/menu" class="inline-block bg-white border-2 border-amber-300 text-amber-700 font-bold py-3 px-8 rounded-full"><i class="fas fa-mobile-screen"></i> Buka app untuk dicuba</a></div>
+      ${nDone===keys.length?'<div class="mt-6 bg-green-50 border-2 border-green-300 rounded-2xl p-5 text-center"><div class="text-4xl">🙏</div><b>Terima kasih! Semua bahagian telah dihantar.</b><br><span class="text-sm">Anda masih boleh menghantar komen tambahan menggunakan butang Komen.</span></div>':''}</div>`;
+    $$('[data-sec]',R).forEach(c=>c.onclick=()=>{ section=c.dataset.sec; render(); window.scrollTo(0,0); }); }
+  function renderSection(){ const R=$('#nilaiRoot'), S=SECTIONS[section];
+    R.innerHTML=`<div class="max-w-2xl mx-auto"><button id="pnBack" class="text-gray-500 font-bold text-sm mb-3"><i class="fas fa-arrow-left"></i> Senarai bahagian</button>
+      <h2 class="text-2xl md:text-3xl font-extrabold text-amber-600 mb-1">${S.t}</h2><p class="text-gray-600 mb-5">${S.d}</p>${S.body()}
+      <button id="pnSave" class="w-full mt-4 bg-amber-500 text-white font-bold py-4 rounded-full text-lg"><i class="fas fa-paper-plane mr-2"></i>Hantar Bahagian Ini</button><p id="pnSM" class="text-center text-sm mt-2 h-5"></p></div>`;
+    const keep=()=>save();
+    $$('[data-t]',R).forEach(o=>o.onclick=()=>{ const id=o.dataset.t; P.tugasan[id]={...(P.tugasan[id]||{}),s:o.dataset.v}; $$(`[data-t="${id}"]`,R).forEach(x=>x.classList.toggle('sel',x===o)); keep(); });
+    $$('[data-tk]',R).forEach(i=>i.oninput=()=>{ const id=i.dataset.tk; P.tugasan[id]={...(P.tugasan[id]||{}),k:i.value}; keep(); });
+    $$('[data-s]',R).forEach(o=>o.onclick=()=>{ P[o.dataset.s][o.dataset.id]=+o.dataset.v; $$(`[data-s="${o.dataset.s}"][data-id="${o.dataset.id}"]`,R).forEach(x=>x.classList.toggle('sel',x===o)); keep(); });
+    $$('[data-k]',R).forEach(i=>i.oninput=()=>{ P[i.dataset.k][i.dataset.id]=i.value; keep(); });
+    $$('[data-q]',R).forEach(o=>o.onclick=()=>{ P.skama[+o.dataset.q]=+o.dataset.v; $$(`[data-q="${o.dataset.q}"]`,R).forEach(x=>x.classList.toggle('sel',x===o)); keep(); });
+    $$('[data-u]',R).forEach(i=>i.oninput=()=>{ P.ulasan[i.dataset.u]=i.value; keep(); });
+    $('#pnBack').onclick=()=>{ section=null; render(); };
+    $('#pnSave').onclick=async()=>{ if(!S.valid()) return alert('Sila lengkapkan semua item dalam bahagian ini.'); const b=$('#pnSave'); b.disabled=true; b.textContent='Menghantar…';
+      try{ await push(S.data()); P.done[section]=true; save(); section=null; render(); window.scrollTo(0,0); }
+      catch(e){ $('#pnSM').innerHTML='<span class="text-red-500">Gagal menghantar. Jawapan disimpan dalam peranti; cuba lagi bila ada internet.</span>'; b.disabled=false; b.innerHTML='<i class="fas fa-paper-plane mr-2"></i>Hantar Bahagian Ini'; } }; }
+  return { init(){ ensure(); chrome(); $('#pnFab').onclick=openComment; }, show(){ section=null; render(); }, chrome };
+})();
+
+/* ---------- halaman admin #/penilaian ---------- */
+const PenilaianAdmin = (() => {
+  const R=()=>$('#adminRoot');
+  const n2=v=>v==null||isNaN(v)?'–':(+v).toFixed(2);
+  const flag=(v,cut)=>v==null?'':v>=cut?'<span class="text-green-600 font-bold">Diterima</span>':'<span class="text-red-500 font-bold">Semak semula</span>';
+  const csv=(rows,name)=>{ const out=rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+out],{type:'text/csv'})); a.download=name; a.click(); };
+  function idx(items,key,docs,cut,lbl){ const raters=docs.filter(d=>d[key]&&items.every(([id])=>d[key][id])); const N=raters.length;
+    const rows=items.map(([id,t])=>{ const agree=raters.filter(d=>d[key][id]>=3).length; const mean=N?raters.reduce((s,d)=>s+d[key][id],0)/N:null; return {id,t,agree,i:N?agree/N:null,mean}; });
+    const ave=N?rows.reduce((s,r)=>s+r.i,0)/rows.length:null, ua=N?rows.filter(r=>r.i===1).length/rows.length:null;
+    return {N,rows,ave,ua,html:`<p class="text-sm mb-2">Bilangan penilai lengkap: <b>${N}</b> · Ambang ${lbl}: <b>≥${cut}</b></p>
+      <div class="overflow-x-auto"><table class="w-full text-sm bg-white rounded-xl"><thead><tr class="text-xs text-gray-500"><th class="text-left p-2">Item</th><th class="text-center">Min</th><th class="text-center">Setuju (3–4)</th><th class="text-center">I-${lbl}</th><th class="text-center">Tafsiran</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr class="border-t"><td class="p-2">${r.t}</td><td class="text-center">${n2(r.mean)}</td><td class="text-center">${r.agree}/${N}</td><td class="text-center font-bold">${n2(r.i)}</td><td class="text-center">${flag(r.i,cut)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr class="border-t-2 font-bold"><td class="p-2">S-${lbl}/Ave</td><td></td><td></td><td class="text-center">${n2(ave)}</td><td class="text-center">${flag(ave,.9)}</td></tr><tr class="font-bold"><td class="p-2">S-${lbl}/UA</td><td></td><td></td><td class="text-center">${n2(ua)}</td><td class="text-center">${flag(ua,.8)}</td></tr></tfoot></table></div>`}; }
+  async function show(){ const r=R();
+    r.innerHTML=`<div class="text-center mb-6"><h2 class="text-3xl md:text-4xl font-extrabold text-amber-600 mb-1">Keputusan Penilaian 📋</h2><p class="text-gray-600 text-sm">Untuk pembangun app sahaja</p></div><div id="adBody" class="text-center"><i class="fas fa-spinner fa-spin"></i></div>`;
+    for(let i=0;i<60&&!Stats.db;i++) await sleep(100);
+    const B=$('#adBody'); if(!Stats.db){ B.textContent='Firebase tidak dapat dimuatkan.'; return; }
+    try{ await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js'); }catch(e){ B.textContent='Gagal memuatkan modul log masuk.'; return; }
+    const auth=firebase.auth(); await new Promise(res=>{ const u=auth.onAuthStateChanged(()=>{ u(); res(); }); });
+    const user=auth.currentUser;
+    if(!user||!CONFIG.adminEmails.includes(user.email)){
+      B.innerHTML=`${user?`<p class="text-red-500 mb-3">${esc(user.email)} tiada akses.</p>`:''}<button id="adIn" class="bg-white border-2 border-gray-300 font-bold py-3 px-8 rounded-full shadow-sm"><i class="fab fa-google text-red-500 mr-2"></i>Log masuk dengan Google</button>${user?'<br><button id="adOut" class="text-sm text-gray-500 mt-3 underline">Log keluar</button>':''}`;
+      $('#adIn').onclick=async()=>{ try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); show(); }catch(e){ alert('Log masuk gagal: '+e.message); } };
+      const o=$('#adOut'); if(o) o.onclick=async()=>{ await auth.signOut(); show(); }; return; }
+    try{
+      const [ev,km]=await Promise.all([Stats.db.collection(CONFIG.evalCollection).get(), Stats.db.collection(CONFIG.commentCollection).get()]);
+      const docs=ev.docs.map(d=>({id:d.id,...d.data()})), kom=km.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.masa?.seconds||0)-(a.masa?.seconds||0));
+      const cv=idx(PN.cva,'cva',docs,.78,'CVI'), fv=idx(PN.fva,'fva',docs,.83,'FVI');
+      const sk=docs.filter(d=>d.skamaSkor!=null).map(d=>d.skamaSkor), skM=sk.length?sk.reduce((a,b)=>a+b,0)/sk.length:null, skSD=sk.length>1?Math.sqrt(sk.reduce((a,b)=>a+(b-skM)**2,0)/(sk.length-1)):null;
+      const tg=PN.tugasan.map(([id,t])=>{ const c={Berjaya:0,Sukar:0,Gagal:0}; docs.forEach(d=>{ const s=d.tugasan?.[id]?.s; if(s) c[s]++; }); const ks=docs.map(d=>d.tugasan?.[id]?.k).filter(Boolean); return {t,c,ks}; });
+      const sec=(t,h)=>`<details class="bg-white/85 rounded-3xl p-5 mb-4 shadow-sm text-left" open><summary class="font-extrabold text-lg text-amber-700 cursor-pointer">${t}</summary><div class="mt-3">${h}</div></details>`;
+      B.innerHTML=`<p class="text-xs text-gray-500 mb-3">Log masuk: ${esc(user.email)} · <button id="adOut" class="underline">Log keluar</button></p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">${[['Penilai',docs.length],['Komen',kom.length],['S-CVI/Ave',n2(cv.ave)],['Skor SKAMA (min)',skM==null?'–':skM.toFixed(1)]].map(([l,v])=>`<div class="bg-white rounded-2xl p-4 shadow-sm"><div class="text-2xl font-extrabold text-amber-600">${v}</div><div class="text-xs text-gray-500 font-bold uppercase">${l}</div></div>`).join('')}</div>
+        <div class="flex flex-wrap gap-2 justify-center mb-5"><button id="adCsv1" class="bg-amber-100 text-amber-800 font-bold text-sm px-4 py-2 rounded-full"><i class="fas fa-download"></i> CSV penilai</button><button id="adCsv2" class="bg-amber-100 text-amber-800 font-bold text-sm px-4 py-2 rounded-full"><i class="fas fa-download"></i> CSV komen</button></div>
+        ${sec(`Komen terapung (${kom.length})`,`<div class="mb-2">${['Semua','Pepijat','Cadangan','Kandungan/Bahasa','Pujian'].map(j=>`<span class="chip ${j==='Semua'?'sel':''}" data-f="${j}">${j}</span>`).join('')}</div>
+          <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs text-gray-500"><th class="text-left p-2">Jenis</th><th class="text-left">Komen</th><th class="text-left">Lokasi</th><th class="text-left">Penilai</th></tr></thead><tbody>${kom.map(k=>`<tr class="border-t align-top" data-j="${esc(k.jenis)}"><td class="p-2 whitespace-nowrap font-bold">${esc(k.jenis)}</td><td class="p-2">${esc(k.teks)}</td><td class="p-2 text-xs text-gray-500">${esc(k.lokasi)}<br>${esc(k.peranti||'')}</td><td class="p-2 text-xs">${esc(k.nama)}<br><span class="text-gray-500">${esc(k.jawatan)}</span></td></tr>`).join('')||'<tr><td colspan="4" class="p-3 text-center">Belum ada komen.</td></tr>'}</tbody></table></div>`)}
+        ${sec('A. Tugasan Penggunaan',`<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs text-gray-500"><th class="text-left p-2">Tugasan</th><th class="text-center">✅</th><th class="text-center">⚠️</th><th class="text-center">❌</th><th class="text-center">% Berjaya</th></tr></thead><tbody>${tg.map(x=>{ const tot=x.c.Berjaya+x.c.Sukar+x.c.Gagal; return `<tr class="border-t align-top"><td class="p-2">${x.t}${x.ks.length?`<ul class="text-xs text-gray-500 list-disc list-inside mt-1">${x.ks.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}</td><td class="text-center">${x.c.Berjaya}</td><td class="text-center">${x.c.Sukar}</td><td class="text-center">${x.c.Gagal}</td><td class="text-center font-bold">${tot?Math.round(x.c.Berjaya/tot*100)+'%':'–'}</td></tr>`; }).join('')}</tbody></table></div>`)}
+        ${sec('B. Kesahan Kandungan (CVA)', cv.html+'<p class="text-xs text-gray-500 mt-2">I-CVI = bilangan penilai beri 3 atau 4 ÷ bilangan penilai. Ambang I-CVI 0.78 untuk ≥6 penilai; jika 3–5 penilai, I-CVI sepatutnya 1.00. S-CVI/Ave ≥0.90, S-CVI/UA ≥0.80.</p>')}
+        ${sec('C. Kesahan Muka (FVA)', fv.html+'<p class="text-xs text-gray-500 mt-2">I-FVI = bilangan penilai beri 3 atau 4 ÷ bilangan penilai. Ambang I-FVI ≥0.83.</p>')}
+        ${sec('D. Kebolehgunaan (SKAMA)',`<p class="mb-2">n = <b>${sk.length}</b> · Min = <b>${skM==null?'–':skM.toFixed(1)}</b> · SP = <b>${skSD==null?'–':skSD.toFixed(1)}</b> (skor 0–100; purata rujukan SUS ≈ 68)</p>
+          <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs text-gray-500"><th class="text-left p-2">Penilai</th>${PN.skama.map((_,i)=>`<th class="text-center">S${i+1}</th>`).join('')}<th class="text-center">Skor</th></tr></thead><tbody>${docs.filter(d=>d.skamaSkor!=null).map(d=>`<tr class="border-t"><td class="p-2">${esc(d.nama)}</td>${d.skama.map(v=>`<td class="text-center">${v}</td>`).join('')}<td class="text-center font-bold">${d.skamaSkor.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`)}
+        ${sec('E. Ulasan Keseluruhan',docs.filter(d=>d.ulasan).map(d=>`<div class="border-t py-3"><div class="font-bold">${esc(d.nama)} <span class="font-normal text-gray-500 text-sm">· ${esc(d.jawatan)}</span></div>${[['suka','Disukai'],['baiki','Penambahbaikan'],['cadang','Cadangan baharu']].map(([k,l])=>d.ulasan[k]?`<p class="text-sm mt-1"><b>${l}:</b> ${esc(d.ulasan[k])}</p>`:'').join('')}</div>`).join('')||'Belum ada ulasan.')}
+        ${sec('Senarai penilai',`<table class="w-full text-sm"><thead><tr class="text-xs text-gray-500"><th class="text-left p-2">Nama</th><th class="text-left">Jawatan</th><th class="text-center">Bahagian dihantar</th><th class="text-left">Peranti</th></tr></thead><tbody>${docs.map(d=>`<tr class="border-t"><td class="p-2">${esc(d.nama)}</td><td>${esc(d.jawatan)}</td><td class="text-center">${['tugasan','cva','fva','skama','ulasan'].filter(k=>d[k]).length}/5</td><td class="text-xs text-gray-500">${esc(d.peranti||'')}</td></tr>`).join('')}</tbody></table>`)}`;
+      $('#adOut').onclick=async()=>{ await auth.signOut(); show(); };
+      $$('[data-f]',B).forEach(c=>c.onclick=()=>{ $$('[data-f]',B).forEach(x=>x.classList.toggle('sel',x===c)); $$('tr[data-j]',B).forEach(tr=>tr.style.display=(c.dataset.f==='Semua'||tr.dataset.j===c.dataset.f)?'':'none'); });
+      $('#adCsv2').onclick=()=>csv([['masa','jenis','komen','lokasi','peranti','nama','jawatan'],...kom.map(k=>[k.masa?new Date(k.masa.seconds*1000).toLocaleString('ms-MY'):'',k.jenis,k.teks,k.lokasi,k.peranti,k.nama,k.jawatan])],`myrehatminda_komen_${todayKL()}.csv`);
+      $('#adCsv1').onclick=()=>csv([['nama','jawatan','peranti',...PN.tugasan.map(([id])=>'tugasan_'+id),...PN.tugasan.map(([id])=>'tugasan_'+id+'_komen'),...PN.cva.map(([id])=>id),...PN.fva.map(([id])=>id),...PN.skama.map((_,i)=>'skama'+(i+1)),'skama_skor','ulasan_suka','ulasan_baiki','ulasan_cadang'],
+        ...docs.map(d=>[d.nama,d.jawatan,d.peranti,...PN.tugasan.map(([id])=>d.tugasan?.[id]?.s),...PN.tugasan.map(([id])=>d.tugasan?.[id]?.k),...PN.cva.map(([id])=>d.cva?.[id]),...PN.fva.map(([id])=>d.fva?.[id]),...(d.skama||Array(10).fill('')),d.skamaSkor,d.ulasan?.suka,d.ulasan?.baiki,d.ulasan?.cadang])],`myrehatminda_penilaian_${todayKL()}.csv`);
+    }catch(e){ B.innerHTML=`<p class="text-red-500">Gagal membaca data: ${esc(e.message)}.<br><span class="text-sm">Semak Rules Firestore (lihat README).</span></p>`; } }
+  return { show };
+})();
+
+/* =====================================================================
  ► Router
 ===================================================================== */
 function route(){
   closeGame();
   const [view='menu', arg] = (location.hash.replace(/^#\/?/,'')||'menu').split('/');
-  const map={menu:'menu',games:'games',game:'game',saringan:'saringan',rujukan:'rujukan',audit:'audit',stats:'stats'};
+  const map={menu:'menu',games:'games',game:'game',saringan:'saringan',rujukan:'rujukan',audit:'audit',stats:'stats',nilai:'nilai',penilaian:'penilaian'};
   const v=map[view]||'menu';
   $$('.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+v));
   if(v==='games') renderGamesGrid();
@@ -1500,10 +1706,13 @@ function route(){
   if(v==='rujukan') Rujukan.show();
   if(v==='audit') Audit.show();
   if(v==='stats') Stats.renderPage();
+  if(v==='nilai') Penilai.show();
+  if(v==='penilaian') PenilaianAdmin.show();
+  Penilai.chrome();
   if(v!=='saringan'&&v!=='rujukan'&&v!=='audit') window.scrollTo({top:0,behavior:'smooth'});
 }
 window.addEventListener('hashchange', route);
-renderGamesGrid(); route(); Stats.init(); loadExtraGames();
+Penilai.init(); renderGamesGrid(); route(); Stats.init(); loadExtraGames();
 </script>
 </body>
 </html>

@@ -33,6 +33,9 @@ X-Break dan kesejahteraan minda untuk warga JKN Kedah. Kandungan: gim minda, Sar
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email in ['ncdjkn.kdh@gmail.com'];
+    }
     match /myrehatminda_stats/{doc} {
       allow read: if true;
       allow create, update: if request.resource.data.size() < 40;
@@ -41,9 +44,32 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if day.matches('^\\d{4}-\\d{2}-\\d{2}$') && request.resource.data.size() < 20;
     }
+    match /myrehatminda_penilaian/{id} {
+      allow create, update: if request.resource.data.size() < 30;
+      allow read: if isAdmin();
+    }
+    match /myrehatminda_komen/{id} {
+      allow create: if request.resource.data.teks is string && request.resource.data.teks.size() < 3000;
+      allow read: if isAdmin();
+    }
   }
 }
 ```
 3. Tetapkan `CONFIG.launchDate` kepada tarikh app mula digunakan.
 
 Firestore hanya menyimpan kiraan. Nama, jawapan dan keputusan saringan individu tidak disimpan.
+
+## Penilaian app (Mod Penilai)
+- Pautan untuk penilai: `https://fadhilmarzuki.github.io/RehatMinda/?penilai=1`
+- Penilai mengisi nama dan jawatan, kemudian lengkapkan lima bahagian:
+  - A: Tugasan penggunaan
+  - B: Kesahan kandungan (CVA)
+  - C: Kesahan muka (FVA)
+  - D: SKAMA
+  - E: Ulasan keseluruhan
+- Butang **Komen** terapung tersedia di setiap skrin, dan lokasi skrin direkod secara automatik.
+- Dalam Mod Penilai, kuota X-Break tidak dikenakan dan statistik penggunaan tidak dikira.
+- Keputusan boleh dilihat di `#/penilaian`. Halaman ini memerlukan log masuk Google menggunakan emel yang disenaraikan dalam `CONFIG.adminEmails` **dan** dalam fungsi `isAdmin()` dalam Rules di atas. Halaman ini memaparkan I-CVI dan S-CVI, I-FVI dan S-FVI, skor SKAMA, serta butang eksport CSV.
+- **Persediaan sekali sahaja dalam Firebase Console:**
+  - Buka Authentication → Sign-in method dan aktifkan **Google**.
+  - Buka Authentication → Settings → Authorized domains dan tambah `fadhilmarzuki.github.io`.
